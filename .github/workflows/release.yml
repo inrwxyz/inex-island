@@ -60,12 +60,10 @@ jobs:
             ## Inex Island v__VERSION__
 
             ### ✨ What's New in v__VERSION__
-            - 🏝️ **Restored Inex Island Brand & Iconography (`inrwxyz/inex-island`)**: Restored the `Inex Island` product identity, executable (`inex-island.exe`), AppData folder (`com.inex.island`), updater endpoint, Nexus pipe (`\\.\pipe\InexIslandNexus`), and rounded black waveform pill logo.
-            - 📡 **Zero-Loop Native Radios & Reliable Wi-Fi (`bluetooth.rs`, `wifi.rs`, `live.rs`)**: Eliminated the `3.5s` Bluetooth polling loop in favor of WinRT `DeviceWatcher` events active only when Bluetooth is turned on, and fixed Wi-Fi `N_SCAN_COMPLETE` delivery and scan readiness so visible networks match Windows accurately.
-            - 🎵 **Low-CPU Media & Clean WebView2 Low-Memory (`live.rs`, `equalizer/`, `island_window.rs`, `sys_stats.rs`)**: Fixed SMTC event-token accumulation over long sessions, eliminated `74 Hz` equalizer CSS transition redraws and redundant album-art loads, gated compact load polling & PDH GPU/Disk queries to active hover/menu states, made Spotlight indexing lazy, and removed `zoom`/working-set thrashing for smooth menu opens under `LOW` idle memory mode.
-            - 🔗 **P2P Link Compact Text Codes (`IX...`)**: Replaced QR code generation and scanning with single-token Base62 invite/reply codes, one-click copy, and a paste/pair input box (with backward support for `DN...` and legacy `ISL-` codes).
-            - 🔐 **In-Session Passkey & Windows Hello HUD**: Live scanning HUD driven by `wevtapi` `EvtSubscribe` push listeners with green checkmarks on success, red crosses on cancellation/failure, and lock-screen animation removed.
-            - 🎯 **Instant Smart Hide Recovery**: Added `EVENT_OBJECT_HIDE` / `EVENT_OBJECT_DESTROY` window hooks and cloaked/minimized visibility checks so the notch returns immediately when closing a fullscreen app.
+            - 🎯 **Primary-Monitor Smart Mode & Reliable Fullscreen Recovery (`island_window.rs`, `native_events.rs`, `sys_stats.rs`)**: Locked the island and fullscreen detection strictly to the primary display (`MONITORINFOF_PRIMARY`), hooked foreground window events by process `pid` with coalesced one-shot settle checks, and ran initial `smart:sync` on startup so Smart Mode hides and returns promptly without polling loops.
+            - 🎵 **Smooth Uniform 5-Band Equalizer (`equalizer.css`, `equalizer/index.ts`)**: Fixed uneven HiDPI bar widths (`2px` integer layout) while preserving fluid `0.08s` `transform` smoothing and `33ms` `requestAnimationFrame` updates under `shouldActivateVisualizer` visibility guards.
+            - 📤 **Nexus Share Compact Island Progress (`nexus_bridge.rs`, `nexus-share.ts`)**: Wired incoming `InexIslandNexus` `nexus_share` transfer events cleanly to the compact notch progress bar, transfer speed readout, completion toast, and chime.
+            - ✨ **Animations Enabled by Default & Visual Style Cards (`shared.ts`, `settings/`)**: Enabled Animations (`tray`, `receive`, `send`) by default on fresh installs with live visual mini-pill chooser cards and automatic stage preview playback.
 
             ### 📦 Installation
             Download `Inex Island___VERSION___x64-setup.exe` below and run the installer.

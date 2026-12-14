@@ -4674,12 +4674,14 @@ body {
 }
 
 .c-equalizer span {
-  width: 2.2px;
+  width: 2px;
   background: currentColor;
   border-radius: 2px;
   height: 100%;
   transform: scaleY(0.167);
   transform-origin: 50% 100%;
+  will-change: transform;
+  transition: transform 0.08s linear;
 }
 
 .island.state-compact:not(:hover) #c-eq.quiet {

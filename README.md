@@ -8,7 +8,7 @@ Built with Tauri 2 and Rust.
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows)
 ![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri)
 ![Rust](https://img.shields.io/badge/Rust-2021-DEA584?style=flat-square&logo=rust)
-![Version](https://img.shields.io/badge/version-1.2.6-brightgreen?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.2.7-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)
 
 <br/>
@@ -34,7 +34,7 @@ Built with Tauri 2 and Rust.
 - Microphone privacy indicator: Displays a dot next to the clock whenever any application records audio via Windows Core Audio sessions.
 - Appearance customization: Island background color picker, opacity slider, 13 custom font pairings, and UI zoom scaling (100% to 140%).
 - Notch media expansion: Switchable **Glass Media Card** (default frosted glass player with blurred album art backdrop, canvas animated sine-wave progress bar, source app badge, and active audio device label) or **Classic** dark ambient card, both with progress seek, 5-band visualizer, audio device selector, and inline volume slider.
-- **Animations System**: Dedicated Tray Drop, File Receive (choose between **Radar Card** or classic **Notch Prompt**), and File Send animations — off by default and individually configurable with live previews in Settings.
+- **Animations System**: Dedicated Tray Drop, File Receive (choose between **Radar Card** or classic **Notch Prompt**), and File Send animations — enabled by default and individually configurable with live visual previews in Settings.
 - Focus timer & Prayer alerts: Shows active timer countdown directly on the pill, plus offline solar/prayer times with a full-length sequential alert loop.
 
 ### Pop-ups & System HUDs
@@ -204,8 +204,8 @@ npm run build
 ```
 
 The compiled release installers are generated in:
-- `src-tauri/target/release/bundle/nsis/Inex Island_1.2.6_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/Inex Island_1.2.6_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/Inex Island_1.2.7_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/Inex Island_1.2.7_x64_en-US.msi`
 
 ---
 

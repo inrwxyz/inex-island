@@ -59,10 +59,10 @@ function syncVisibility(): void {
   g('gSendopen', UI.sendOpen);
   g('gMcopen', UI.mcOpen);
   g('gWelledit', UI.wellEdit);
-  g('gAnims', getPath(S, 'animations.enabled', false));
-  g('gAnimtray', getPath(S, 'animations.tray.enabled', false));
-  g('gAnimrecv', getPath(S, 'animations.receive.enabled', false));
-  g('gAnimsend', getPath(S, 'animations.send.enabled', false));
+  g('gAnims', getPath(S, 'animations.enabled', true));
+  g('gAnimtray', getPath(S, 'animations.tray.enabled', true));
+  g('gAnimrecv', getPath(S, 'animations.receive.enabled', true));
+  g('gAnimsend', getPath(S, 'animations.send.enabled', true));
 }
 
 let curTab = 'notch';
@@ -340,6 +340,7 @@ function initEvents(): void {
         const curLbl = document.getElementById(`anim-cur-${cat}`);
         const titleEl = el.querySelector('.anim-chip-title');
         if (curLbl && titleEl) curLbl.textContent = titleEl.textContent;
+        playStagePreview(`anim-${cat}`);
       }
       return;
     }

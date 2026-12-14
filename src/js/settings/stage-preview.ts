@@ -123,6 +123,15 @@ export function playStagePreview(kind: string | undefined): void {
     return;
   }
 
+  if (kind === 'anim-tray') {
+    host.innerHTML = stage(
+      `<div class="pv-drop-wrap">${pill(clockText(), '', 156, false)}<span class="pv-drop-doc d1">PDF</span><span class="pv-drop-doc d2">IMG</span></div>`,
+      'pv-playing pv-drop-stage'
+    );
+    restore(1450);
+    return;
+  }
+
   if (kind === 'anim-receive') {
     const recvId = getPath<string>(S, 'animations.receive.id', 'radar');
     if (recvId === 'notch') {

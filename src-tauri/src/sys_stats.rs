@@ -375,11 +375,12 @@ pub(crate) fn window_state_blocks_notch(
     visible: bool,
     iconic: bool,
     cloaked: bool,
+    on_primary: bool,
     zoomed: bool,
     rect: (i32, i32, i32, i32),
     mon: (i32, i32, i32, i32),
 ) -> bool {
-    if !visible || iconic || cloaked {
+    if !visible || iconic || cloaked || !on_primary {
         return false;
     }
     if zoomed {
@@ -490,13 +491,16 @@ pub fn foreground_is_fullscreen_hwnd() -> (bool, isize) {
             cbSize: std::mem::size_of::<MONITORINFO>() as u32,
             ..Default::default()
         };
-        if !zoomed && !GetMonitorInfoW(monitor, &mut mi).as_bool() {
+        if !GetMonitorInfoW(monitor, &mut mi).as_bool() {
             return (false, 0);
         }
+        const MONITORINFOF_PRIMARY: u32 = 1;
+        let on_primary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
         let blocks = window_state_blocks_notch(
             true,
             false,
             false,
+            on_primary,
             zoomed,
             (r.left, r.top, r.right, r.bottom),
             (
@@ -651,14 +655,16 @@ mod tests {
     }
 
     #[test]
-    fn hidden_minimized_or_cloaked_windows_never_block_smart_notch() {
+    fn hidden_minimized_cloaked_or_secondary_windows_never_block_smart_notch() {
         let full = (0, 0, 1920, 1080);
         let normal = (100, 100, 800, 600);
-        assert!(window_state_blocks_notch(true, false, false, true, normal, full));
-        assert!(window_state_blocks_notch(true, false, false, false, full, full));
-        assert!(!window_state_blocks_notch(true, false, false, false, normal, full));
-        assert!(!window_state_blocks_notch(false, false, false, true, full, full));
-        assert!(!window_state_blocks_notch(true, true, false, true, full, full));
-        assert!(!window_state_blocks_notch(true, false, true, true, full, full));
+        assert!(window_state_blocks_notch(true, false, false, true, true, normal, full));
+        assert!(window_state_blocks_notch(true, false, false, true, false, full, full));
+        assert!(!window_state_blocks_notch(true, false, false, true, false, normal, full));
+        assert!(!window_state_blocks_notch(true, false, false, false, true, full, full));
+        assert!(!window_state_blocks_notch(true, false, false, false, false, full, full));
+        assert!(!window_state_blocks_notch(false, false, false, true, true, full, full));
+        assert!(!window_state_blocks_notch(true, true, false, true, true, full, full));
+        assert!(!window_state_blocks_notch(true, false, true, true, true, full, full));
     }
 }

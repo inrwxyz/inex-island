@@ -91,6 +91,7 @@ export function applySettings(): void {
   const curvedEars = SET.notch && SET.notch.style === 'curved';
   island.classList.toggle('has-curved-ears', !!curvedEars);
   if (SET.notch.mode !== 'smart') island.classList.remove('smart-hidden');
+  else bus.emit('smart:sync');
 
   const scale = (SET.appearance && SET.appearance.scale) ? SET.appearance.scale : 125;
   const notchZoom = scale / 100;

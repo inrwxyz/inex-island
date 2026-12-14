@@ -45,10 +45,10 @@ export const DEFAULTS: InexSettings = {
   wellness: { enabled: false, water: true, waterEvery: 45, eye: true, eyeEvery: 20, stretch: true, stretchEvery: 60, idleReset: 30 },
   share: { deviceName: '' },
   animations: {
-    enabled: false,
-    tray: { enabled: false, id: 'bounce' },
-    receive: { enabled: false, id: 'radar' },
-    send: { enabled: false, id: 'beam' }
+    enabled: true,
+    tray: { enabled: true, id: 'bounce' },
+    receive: { enabled: true, id: 'radar' },
+    send: { enabled: true, id: 'beam' }
   }
 };
 

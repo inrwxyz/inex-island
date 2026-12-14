@@ -98,10 +98,15 @@ describe('core bus, appState, and settings helpers', () => {
     expect(desiredLoadIntervalMs('view-control-deck', true, 'sys', true, true)).toBeNull();
   });
 
-  it('defaults left hover widget to cpu and right widget to ram on fresh installs', () => {
+  it('defaults left hover widget to cpu, right to ram, animations ON, and companion OFF on fresh installs', () => {
     expect(DEFAULTS.widgets.enabled).toBe(true);
     expect(DEFAULTS.widgets.left).toBe('cpu');
     expect(DEFAULTS.widgets.right).toBe('ram');
+    expect(DEFAULTS.animations.enabled).toBe(true);
+    expect(DEFAULTS.animations.tray.enabled).toBe(true);
+    expect(DEFAULTS.animations.receive.enabled).toBe(true);
+    expect(DEFAULTS.animations.send.enabled).toBe(true);
+    expect(DEFAULTS.companion.enabled).toBe(false);
   });
 
   it('polls compact system load only while hovered unless compact pill explicitly displays cpu/ram/cycle', () => {

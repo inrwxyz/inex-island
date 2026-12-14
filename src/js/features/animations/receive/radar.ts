@@ -22,6 +22,7 @@ interface IncomingMeta {
   sizeText?: string;
   sender?: string;
   demo?: boolean;
+  pulse?: boolean;
   onAccept?: () => void;
   onDecline?: () => void;
 }
@@ -29,6 +30,40 @@ interface IncomingMeta {
 function esc(s: unknown): string {
   const map: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
   return String(s || '').replace(/[&<>"]/g, (c) => map[c]);
+}
+
+function spawnRadarRings(): void {
+  if (!island || islandIsHidden() || prefersReducedMotion()) return;
+  const m = islandCenterMetrics();
+  const isFloat = m.style === 'floating';
+  const padX = 5;
+  const padY = 4;
+  const rw = Math.round(m.width + padX * 2);
+  const rh = Math.round(m.height + padY + (isFloat ? padY : 0));
+  const rx = Math.round(m.left - padX);
+  const ry = isFloat ? Math.max(1, Math.round(m.top - padY)) : 0;
+
+  for (let i = 0; i < 2; i++) {
+    const r = spawnFxNode(`anim-radar-ring ${isFloat ? 'is-floating' : 'is-bezel'}`, '', {
+      left: `${rx}px`,
+      top: `${ry}px`,
+      width: `${rw}px`,
+      height: `${rh}px`
+    }, 'receive');
+    r.style.willChange = 'transform, opacity';
+    r.animate(
+      isFloat
+        ? [
+            { transform: 'scale(1, 1)', opacity: 0.8 },
+            { transform: 'scale(1.22, 1.32)', opacity: 0 }
+          ]
+        : [
+            { transform: 'scale(1, 1)', opacity: 0.8 },
+            { transform: 'scale(1.24, 1.62)', opacity: 0 }
+          ],
+      { duration: 1180, delay: i * 330, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)', fill: 'both' }
+    ).onfinish = () => r.remove();
+  }
 }
 
 function stopStream(): void {
@@ -73,38 +108,7 @@ export const receiveRadar: AnimationModule = {
       removeChannelNodes('receive');
     });
 
-    if (!prefersReducedMotion()) {
-      const m = islandCenterMetrics();
-      const isFloat = m.style === 'floating';
-      const padX = 5;
-      const padY = 4;
-      const rw = Math.round(m.width + padX * 2);
-      const rh = Math.round(m.height + padY + (isFloat ? padY : 0));
-      const rx = Math.round(m.left - padX);
-      const ry = isFloat ? Math.max(1, Math.round(m.top - padY)) : 0;
-
-      for (let i = 0; i < 2; i++) {
-        const r = spawnFxNode(`anim-radar-ring ${isFloat ? 'is-floating' : 'is-bezel'}`, '', {
-          left: `${rx}px`,
-          top: `${ry}px`,
-          width: `${rw}px`,
-          height: `${rh}px`
-        }, 'receive');
-        r.style.willChange = 'transform, opacity';
-        r.animate(
-          isFloat
-            ? [
-                { transform: 'scale(1, 1)', opacity: 0.8 },
-                { transform: 'scale(1.22, 1.32)', opacity: 0 }
-              ]
-            : [
-                { transform: 'scale(1, 1)', opacity: 0.8 },
-                { transform: 'scale(1.24, 1.62)', opacity: 0 }
-              ],
-          { duration: 1180, delay: i * 330, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)', fill: 'both' }
-        ).onfinish = () => r.remove();
-      }
-    }
+    spawnRadarRings();
 
     const showCard = (): void => {
       if (!isToken('receive', tok) || !island || appState.currentView !== 'view-compact') return;
@@ -201,6 +205,8 @@ export const receiveRadar: AnimationModule = {
       removeRadarCard(true);
       removeChannelNodes('receive');
     });
+
+    if (meta.pulse) spawnRadarRings();
 
     const offsets = [0, -18, 18];
     let dropIdx = 0;

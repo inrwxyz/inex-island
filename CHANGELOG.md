@@ -2,6 +2,14 @@
 
 All notable changes to Inex Island are documented in this file.
 
+## [1.2.7] - 2026-12-14
+
+### Changed & Fixed
+- **Primary-Monitor Smart Mode & Reliable Fullscreen Recovery (`island_window.rs`, `native_events.rs`, `sys_stats.rs`, `startup.ts`)**: Pinned island positioning and `WM_DISPLAYCHANGE` re-centering to the primary display first, restricted `window_state_blocks_notch()` and `foreground_is_fullscreen_hwnd()` checks strictly to the primary monitor (`MONITORINFOF_PRIMARY`), bound `rehook_location()` hooks to process `pid` across worker threads with coalesced `schedule_fullscreen_settle()` recovery (zero polling loops), and emitted an initial `smart:sync` check on startup.
+- **Smooth 5-Band Equalizer & Uniform Bar Width (`equalizer.css`, `equalizer/index.ts`)**: Locked equalizer bars to crisp integer `2px` widths for uniform HiDPI scaling while keeping `will-change: transform`, smooth `0.08s` linear transitions, and `33ms` `requestAnimationFrame` updates gated by `shouldActivateVisualizer`.
+- **Nexus Share Compact Pipe Integration (`nexus_bridge.rs`, `nexus-share.ts`, `animations/`, `file-transfer/`, `tests/nexus-share.test.ts`)**: Connected `InexIslandNexus` `nexus_share` pipe events directly to the island's compact transfer progress bar, speed badge, completion toast, and sound chime without mounting an oversized details card.
+- **Animations Enabled by Default & Visual Chooser Cards (`shared.ts`, `settings/pages.ts`, `settings/stage-preview.ts`, `settings.ts`, `settings.css`, `tests/settings-state.test.ts`)**: Enabled Tray Drop, File Receive, and File Send animations by default on fresh installs, added live visual pill previews to Animation style cards (plus Tray stage preview playback), and auto-played the Settings preview when switching styles.
+
 ## [1.2.6] - 2026-12-12
 
 ### Changed & Fixed

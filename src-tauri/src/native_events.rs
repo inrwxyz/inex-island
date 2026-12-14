@@ -400,7 +400,18 @@ unsafe extern "system" fn main_window_subclass(
             }
         }
         WM_DISPLAYCHANGE => {
+            let app = GLOBAL_APP.lock().ok().and_then(|g| g.clone());
+            if let Some(app) = app {
+                if let Some(w) = app.get_webview_window("main") {
+                    crate::island_window::place_island(
+                        &w,
+                        crate::island_window::FIXED_WIN_W,
+                        crate::island_window::FIXED_WIN_H,
+                    );
+                }
+            }
             recheck_fullscreen();
+            schedule_fullscreen_settle();
         }
         WM_QUERYENDSESSION => {
             SHUTTING_DOWN.store(true, Ordering::SeqCst);
@@ -421,7 +432,7 @@ unsafe extern "system" fn main_window_subclass(
     DefSubclassProc(hwnd, msg, wparam, lparam)
 }
 
-/// Bind lightweight window hooks strictly to the thread of the current foreground window.
+/// Bind lightweight window hooks strictly to the current foreground window's process.
 unsafe fn rehook_location(hwnd: HWND) {
     let old_loc = LOC_HOOK.swap(0, Ordering::Relaxed);
     if old_loc != 0 {
@@ -436,16 +447,17 @@ unsafe fn rehook_location(hwnd: HWND) {
     }
     let mut pid = 0u32;
     let tid = GetWindowThreadProcessId(hwnd, Some(&mut pid));
-    if tid == 0 {
+    if pid == 0 && tid == 0 {
         return;
     }
+    let hook_tid = if pid != 0 { 0 } else { tid };
     let h_loc = SetWinEventHook(
         EVENT_OBJECT_LOCATIONCHANGE,
         EVENT_OBJECT_LOCATIONCHANGE,
         0,
         win_event_proc,
-        0,
-        tid,
+        pid,
+        hook_tid,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
     );
     LOC_HOOK.store(h_loc, Ordering::Relaxed);
@@ -455,8 +467,8 @@ unsafe fn rehook_location(hwnd: HWND) {
         EVENT_OBJECT_HIDE,
         0,
         win_event_proc,
-        0,
-        tid,
+        pid,
+        hook_tid,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
     );
     OBJ_HOOK.store(h_obj, Ordering::Relaxed);
@@ -551,21 +563,20 @@ unsafe extern "system" fn win_event_proc(
         let now_ms = LOC_CLOCK.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
         let prev_ms = LAST_LOC_MS.load(Ordering::Relaxed);
         if now_ms.saturating_sub(prev_ms) < 80 {
+            schedule_fullscreen_settle();
             return;
         }
         LAST_LOC_MS.store(now_ms, Ordering::Relaxed);
         recheck_fullscreen();
+        schedule_fullscreen_settle();
         return;
     }
     if event == EVENT_SYSTEM_MINIMIZESTART
         || event == EVENT_SYSTEM_MINIMIZEEND
         || event == EVENT_SYSTEM_MOVESIZEEND
     {
-        let was_fs = LAST_FS.load(Ordering::Acquire);
         recheck_fullscreen();
-        if was_fs && LAST_FS.load(Ordering::Acquire) {
-            schedule_fullscreen_settle();
-        }
+        schedule_fullscreen_settle();
         return;
     }
 

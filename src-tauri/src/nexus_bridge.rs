@@ -1,7 +1,8 @@
 use tauri::{AppHandle, Emitter};
 
 // Named pipe `\\.\pipe\InexIslandNexus`: Nexus Assistant -> Inex Island
-// Passive receiver: Nexus pushes voice lifecycle events ("wake", "thinking", "done", "fail", "cancel"; optional "level" 0..1 while listening).
+// Passive receiver: Nexus pushes voice lifecycle events ("wake", "thinking", "done", "fail", "cancel"; optional "level" 0..1)
+// and Nexus Share events ("share_start", "share_progress", "share_done", "share_fail").
 // Zero polling: uses Overlapped NamedPipe I/O with WaitForSingleObject.
 //
 // Hardening:
@@ -9,7 +10,17 @@ use tauri::{AppHandle, Emitter};
 //  * PIPE_ACCESS_INBOUND (island only reads, cannot write) + PIPE_REJECT_REMOTE_CLIENTS
 //  * immediate instance recreation on connection (no dropped event window)
 //  * readers use FILE_FLAG_OVERLAPPED + WaitForSingleObject with a 2s deadline
-//  * forwards valid JSON lines as the "nexus-voice" Tauri event to WebView
+//  * forwards valid JSON lines to "nexus-share" (when event == "nexus_share") or "nexus-voice"
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn route_event_name(clean_json: &str) -> &'static str {
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(clean_json) {
+        if val.get("event").and_then(|v| v.as_str()) == Some("nexus_share") {
+            return "nexus-share";
+        }
+    }
+    "nexus-voice"
+}
 
 #[cfg(target_os = "windows")]
 pub fn start(app: AppHandle) {
@@ -164,7 +175,7 @@ fn run(app: AppHandle) {
                         if clean.is_empty() || clean.len() > MAX_LINE_BYTES || !clean.starts_with('{') {
                             continue;
                         }
-                        let _ = app2.emit("nexus-voice", clean);
+                        let _ = app2.emit(route_event_name(clean), clean);
                     }
                 }
 
@@ -178,3 +189,25 @@ fn run(app: AppHandle) {
 
 #[cfg(not(target_os = "windows"))]
 pub fn start(_app: AppHandle) {}
+
+#[cfg(test)]
+mod tests {
+    use super::route_event_name;
+
+    #[test]
+    fn routes_nexus_share_separately_from_voice_events() {
+        assert_eq!(
+            route_event_name(r#"{"event":"nexus_share","action":"share_start","dir":"rx"}"#),
+            "nexus-share"
+        );
+        assert_eq!(
+            route_event_name(r#"{"event": "nexus_share", "action": "share_done"}"#),
+            "nexus-share"
+        );
+        assert_eq!(
+            route_event_name(r#"{"event":"nexus_voice","status":"wake"}"#),
+            "nexus-voice"
+        );
+        assert_eq!(route_event_name(r#"{"action":"set_timer","seconds":60}"#), "nexus-voice");
+    }
+}

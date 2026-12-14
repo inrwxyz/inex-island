@@ -143,6 +143,32 @@ function choiceChipsHtml(opts: ChoiceOption[], curId: string, dataAttr: string, 
   }).join('');
 }
 
+function animCardPreviewHtml(id: string): string {
+  if (id === 'bounce') {
+    return `<div class="ac-pv-stage"><span class="ac-pill top"></span><span class="ac-doc">PDF</span></div>`;
+  }
+  if (id === 'radar') {
+    return `<div class="ac-pv-stage"><span class="ac-radar r1"></span><span class="ac-radar r2"></span><span class="ac-pill mid"><i class="ac-dot cyan"></i><i class="ac-line"></i><i class="ac-dot green"></i></span></div>`;
+  }
+  if (id === 'notch') {
+    return `<div class="ac-pv-stage"><span class="ac-pill top wide"><i class="ac-dot blue"></i><i class="ac-line"></i></span><span class="ac-doc sm">FILE</span></div>`;
+  }
+  if (id === 'trace') {
+    return `<div class="ac-pv-stage"><span class="ac-pill mid trace"><i class="ac-dot green"></i><i class="ac-line"></i></span></div>`;
+  }
+  return `<div class="ac-pv-stage"><span class="ac-pill mid"><span class="ac-beam"><i></i></span></span></div>`;
+}
+
+function animCardsHtml(opts: ChoiceOption[], curId: string, cat: string): string {
+  return opts.map((opt) => {
+    const active = opt.id === curId;
+    return `<button class="anim-chip anim-card${active ? ' on' : ''}" type="button" data-anim-cat="${cat}" data-choice-id="${opt.id}">` +
+      `<div class="anim-card-pv">${animCardPreviewHtml(opt.id)}</div>` +
+      `<span class="anim-chip-title">${esc(opt.label)}</span>` +
+    `</button>`;
+  }).join('');
+}
+
 function musicPage(): string {
   const cardId = getPath(S, 'notch.mediaCard', 'glass');
   const curCard = MEDIA_CARD_OPTS.find((o) => o.id === cardId) || MEDIA_CARD_OPTS[0];
@@ -321,7 +347,7 @@ function aboutPage(): string {
         <div class="ab-name">Inex Island</div>
         <div class="ab-tag">A Dynamic Island and control center for Windows</div>
         <div class="ab-chips">
-          <span class="ab-chip v" id="about-ver-text">Version 1.2.6</span>
+          <span class="ab-chip v" id="about-ver-text">Version 1.2.7</span>
           <span class="ab-chip">Tauri 2</span>
           <span class="ab-chip">Rust</span>
           <span class="ab-chip">GPLv3</span>
@@ -355,7 +381,7 @@ function animationsPage(): string {
     <div class="lb">Preview</div>
     ${pv('animStage')}
     ${card([
-      row('Enable animations', '', sw('animations.enabled', false))
+      row('Enable animations', '', sw('animations.enabled', true))
     ])}
     <div class="lb g-anims">Companion</div>
     ${card([
@@ -369,18 +395,18 @@ function animationsPage(): string {
     ], 'g-anims')}
     <div class="lb g-anims">Tray Drop</div>
     ${card([
-      row('Tray drop animation', '', `<span class="g-animtray"><span class="val" id="anim-cur-tray">${esc(curTray.label)}</span>${btn('tray-choose', UI.trayOpen ? 'Close' : 'Choose')}</span>${sw('animations.tray.enabled', false)}`),
-      `<div class="g-animtray g-trayopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="tray">${choiceChipsHtml(TRAY_ANIM_OPTS, curTray.id, 'data-anim-cat', 'tray')}</div></div>`
+      row('Tray drop animation', '', `<span class="g-animtray"><span class="val" id="anim-cur-tray">${esc(curTray.label)}</span>${btn('tray-choose', UI.trayOpen ? 'Close' : 'Choose')}</span>${sw('animations.tray.enabled', true)}`),
+      `<div class="g-animtray g-trayopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="tray">${animCardsHtml(TRAY_ANIM_OPTS, curTray.id, 'tray')}</div></div>`
     ], 'g-anims')}
     <div class="lb g-anims">File Receive</div>
     ${card([
-      row('File receive animation', '', `<span class="g-animrecv"><button class="btn" type="button" data-pv-play="anim-receive">Preview</button><span class="val" id="anim-cur-receive">${esc(curRecv.label)}</span>${btn('recv-choose', UI.recvOpen ? 'Close' : 'Choose')}</span>${sw('animations.receive.enabled', false)}`),
-      `<div class="g-animrecv g-recvopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="receive">${choiceChipsHtml(RECEIVE_ANIM_OPTS, curRecv.id, 'data-anim-cat', 'receive')}</div></div>`
+      row('File receive animation', '', `<span class="g-animrecv"><span class="val" id="anim-cur-receive">${esc(curRecv.label)}</span>${btn('recv-choose', UI.recvOpen ? 'Close' : 'Choose')}</span>${sw('animations.receive.enabled', true)}`),
+      `<div class="g-animrecv g-recvopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="receive">${animCardsHtml(RECEIVE_ANIM_OPTS, curRecv.id, 'receive')}</div></div>`
     ], 'g-anims')}
     <div class="lb g-anims">File Send / Share</div>
     ${card([
-      row('Send & share animation', '', `<span class="g-animsend"><button class="btn" type="button" data-pv-play="anim-send">Preview</button><span class="val" id="anim-cur-send">${esc(curSend.label)}</span>${btn('send-choose', UI.sendOpen ? 'Close' : 'Choose')}</span>${sw('animations.send.enabled', false)}`),
-      `<div class="g-animsend g-sendopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="send">${choiceChipsHtml(SEND_ANIM_OPTS, curSend.id, 'data-anim-cat', 'send')}</div></div>`
+      row('Send & share animation', '', `<span class="g-animsend"><span class="val" id="anim-cur-send">${esc(curSend.label)}</span>${btn('send-choose', UI.sendOpen ? 'Close' : 'Choose')}</span>${sw('animations.send.enabled', true)}`),
+      `<div class="g-animsend g-sendopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="send">${animCardsHtml(SEND_ANIM_OPTS, curSend.id, 'send')}</div></div>`
     ], 'g-anims')}
   `;
 }

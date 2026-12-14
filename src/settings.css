@@ -313,6 +313,25 @@ span.g-pet,span.g-well,span.g-animtray,span.g-animrecv,span.g-animsend{display:i
 .anim-chip.on{border-color:var(--ac);background:var(--card)}
 .anim-chip-title{font-size:12.5px;font-weight:600;color:var(--tx)}
 .anim-chip-desc{font-size:11px;line-height:1.35;color:var(--dim)}
+.anim-chip.anim-card{padding:6px 6px 8px;text-align:center;align-items:center;gap:6px}
+.anim-chip.anim-card .anim-chip-title{font-size:11.5px;font-weight:500;color:var(--dim)}
+.anim-chip.anim-card.on .anim-chip-title{color:var(--tx)}
+.anim-card-pv{width:100%;height:38px;border-radius:5px;background:var(--card);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.ac-pv-stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.ac-pill{background:#000;height:14px;width:62px;border-radius:0 0 6px 6px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;position:relative;z-index:2}
+.ac-pill.top{align-self:flex-start}
+.ac-pill.top.wide{width:84px;height:16px}
+.ac-pill.mid{height:16px;width:76px;border-radius:8px;border:1px solid rgba(255,255,255,.16)}
+.ac-pill.mid.trace{border:1.5px solid #0a84ff;box-shadow:0 0 8px rgba(10,132,255,.45)}
+.ac-dot{width:5px;height:5px;border-radius:50%;flex:none}
+.ac-dot.cyan{background:#64d2ff}.ac-dot.green{background:#30d158}.ac-dot.blue{background:#0a84ff}
+.ac-line{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.32)}
+.ac-doc{position:absolute;bottom:4px;width:16px;height:19px;border-radius:3px;background:linear-gradient(160deg,#fff,#cfe0ff);color:#0a84ff;font-size:5.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.ac-doc.sm{bottom:3px;width:18px;height:14px;font-size:5px}
+.ac-radar{position:absolute;width:82px;height:20px;border-radius:10px;border:1.2px solid rgba(100,210,255,.55);pointer-events:none}
+.ac-radar.r2{width:92px;height:26px;opacity:.45}
+.ac-beam{width:100%;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden;position:relative}
+.ac-beam i{display:block;width:68%;height:100%;border-radius:2px;background:linear-gradient(90deg,#0a84ff,#bf5af2,#ff375f)}
 .pv-anim-play{animation:pvPopIn .28s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes pvPopIn{from{opacity:.3;transform:scale(.88)}to{opacity:1;transform:none}}
 .pv-dot-pulse{animation:pvDot 1s ease-in-out infinite}

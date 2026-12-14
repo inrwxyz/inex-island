@@ -96,14 +96,14 @@ pub fn start_hit_poller(window: WebviewWindow, win_logical_w: f64) {
 #[cfg(not(target_os = "windows"))]
 pub fn start_hit_poller(_window: WebviewWindow, _win_logical_w: f64) {}
 
-// Centers the island at the top of its monitor. Returns false if no monitor is known yet
+// Centers the island at the top of the primary monitor. Returns false if no monitor is known yet
 // (can happen right after boot), so the caller can retry.
 pub fn place_island(window: &WebviewWindow, width: f64, height: f64) -> bool {
     let monitor = window
-        .current_monitor()
+        .primary_monitor()
         .ok()
         .flatten()
-        .or_else(|| window.primary_monitor().ok().flatten());
+        .or_else(|| window.current_monitor().ok().flatten());
     if let Some(monitor) = monitor {
         let scale = monitor.scale_factor();
         let screen_width = monitor.size().width as f64 / scale;

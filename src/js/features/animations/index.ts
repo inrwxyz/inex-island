@@ -53,9 +53,14 @@ function activeTrayAnim(): AnimationModule | null {
   return getAnimation('tray', c.tray.id || 'bounce');
 }
 
-function activeReceiveAnim(forIncoming = false): AnimationModule | null {
+function activeReceiveAnim(forIncoming = false, allowDefaultNexusFx = false): AnimationModule | null {
   const c = getAnimConfig();
-  if (!c.enabled || !c.receive?.enabled) return null;
+  const s = loadSettings();
+  if (s?.appearance?.animations === false) return null;
+  if (!c.enabled) {
+    return allowDefaultNexusFx ? getAnimation('receive', 'radar') : null;
+  }
+  if (!c.receive?.enabled) return null;
   if (forIncoming && (c.receive.id || 'radar') === 'notch') return null;
   return getAnimation('receive', 'radar');
 }
@@ -188,14 +193,21 @@ export function initAnimations(): void {
     activeReceiveAnim()?.onAccepted?.(payload || {});
   });
 
-  bus.on<{ dir?: string; name?: string }>('transfer:start', (payload) => {
+  let _nexusFxActive = false;
+
+  bus.on<{ dir?: string; name?: string; sender?: string; pulse?: boolean; nexus?: boolean }>('transfer:start', (payload) => {
     clearDemoChannel('receive');
     const dir = (payload && payload.dir) || (appState.xferDir as string) || 'send';
+    _nexusFxActive = Boolean(payload?.nexus);
     activeSendAnim()?.onStart?.({ dir, pct: 0 });
     if (dir === 'recv') {
-      const rAnim = activeReceiveAnim();
+      const rAnim = activeReceiveAnim(false, _nexusFxActive);
       if (rAnim && !rAnim.isStreaming?.()) {
-        rAnim.onAccepted?.({ fileName: payload?.name || 'Incoming file', sender: 'Nearby PC' });
+        rAnim.onAccepted?.({
+          fileName: payload?.name || 'Incoming file',
+          sender: payload?.sender || 'Phone Link',
+          pulse: Boolean(payload?.pulse),
+        });
       }
     }
   });
@@ -207,15 +219,17 @@ export function initAnimations(): void {
     _lastProgTs = now;
     const dir = (appState.xferDir as string) || 'send';
     activeSendAnim()?.onProgress?.(pct, dir);
-    activeReceiveAnim()?.onProgress?.(pct);
+    activeReceiveAnim(false, _nexusFxActive)?.onProgress?.(pct);
   });
 
   bus.on<{ ok?: boolean }>('transfer:finish', (payload) => {
     const ok = payload?.ok !== false;
+    const nexusFx = _nexusFxActive;
+    _nexusFxActive = false;
     const sAnim = activeSendAnim();
     if (_activeSendDemo) _activeSendDemo = null;
     sAnim?.onFinish?.(ok);
-    activeReceiveAnim()?.onFinish?.(ok);
+    activeReceiveAnim(false, nexusFx)?.onFinish?.(ok);
   });
 
   listenTauri<{ category?: AnimationCategoryKey; id?: string }>('animation-demo', (event) => {
