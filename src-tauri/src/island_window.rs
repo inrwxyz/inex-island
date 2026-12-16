@@ -4,6 +4,7 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, WebviewWindow};
 
 static LOW_MEM_ACTIVE: AtomicBool = AtomicBool::new(false);
 static VIEW_COMPACT: AtomicBool = AtomicBool::new(true);
+static ISLAND_HIDDEN: AtomicBool = AtomicBool::new(false);
 const PREWARM_HALO_PX: f64 = 24.0;
 
 // ---- Fixed window ---------------------------------------------------------------------------------
@@ -20,6 +21,42 @@ pub fn set_island_hit(width: f64, height: f64) {
     if let Ok(mut h) = HIT.lock() {
         *h = (width, height);
     }
+}
+
+/// Marks the island as hidden (e.g. Smart Mode fullscreen) so the hit poller keeps
+/// cursor events ignored across the entire fixed window without resizing it.
+#[tauri::command]
+pub fn set_island_hidden(window: WebviewWindow, hidden: bool) {
+    ISLAND_HIDDEN.store(hidden, Ordering::Release);
+    if hidden {
+        let _ = window.set_ignore_cursor_events(true);
+    }
+}
+
+/// Returns `(inside, near)` for the hit poller; hidden or zero-sized hit boxes never capture clicks.
+#[allow(dead_code)]
+pub(crate) fn compute_hit_test(
+    hidden: bool,
+    hit_size: (f64, f64),
+    cursor: (f64, f64),
+    win_bounds: (f64, f64, f64),
+    scale: f64,
+) -> (bool, bool) {
+    let (hw, hh) = hit_size;
+    if hidden || hw <= 0.0 || hh <= 0.0 {
+        return (false, false);
+    }
+    let (px, py) = cursor;
+    let (win_left, win_right, win_top) = win_bounds;
+    let cx = (win_left + win_right) / 2.0;
+    let left = cx - hw * scale / 2.0;
+    let right = cx + hw * scale / 2.0;
+    let top = win_top;
+    let bottom = top + hh * scale;
+    let inside = px >= left && px <= right && py >= top && py <= bottom;
+    let m = halo_margin_px(scale);
+    let near = px >= left - m && px <= right + m && py >= top - m && py <= bottom + m;
+    (inside, near)
 }
 
 // ---- Notch Companion: cursor + idle probe ----------------------------------------------------------------
@@ -69,15 +106,14 @@ pub fn start_hit_poller(window: WebviewWindow, win_logical_w: f64) {
             if ok {
                 let phys_w = (r.right - r.left) as f64;
                 let scale = if win_logical_w > 0.0 { phys_w / win_logical_w } else { 1.0 };
-                let cx = (r.left as f64 + r.right as f64) / 2.0;
-                let left = cx - hw * scale / 2.0;
-                let right = cx + hw * scale / 2.0;
-                let top = r.top as f64;
-                let bottom = top + hh * scale;
-                let (px, py) = (p.x as f64, p.y as f64);
-                let inside = px >= left && px <= right && py >= top && py <= bottom;
-                let m = halo_margin_px(scale);
-                near = px >= left - m && px <= right + m && py >= top - m && py <= bottom + m;
+                let (inside, is_near) = compute_hit_test(
+                    ISLAND_HIDDEN.load(Ordering::Acquire),
+                    (hw, hh),
+                    (p.x as f64, p.y as f64),
+                    (r.left as f64, r.right as f64, r.top as f64),
+                    scale,
+                );
+                near = is_near;
                 let want_ignore = !inside;
                 if ignoring != Some(want_ignore)
                     && window.set_ignore_cursor_events(want_ignore).is_ok()
@@ -218,7 +254,7 @@ pub fn set_idle_memory_mode(window: WebviewWindow, low: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{desired_low_memory, halo_margin_px, PREWARM_HALO_PX};
+    use super::{compute_hit_test, desired_low_memory, halo_margin_px, PREWARM_HALO_PX};
 
     #[test]
     fn low_memory_follows_compact_view_without_hover_thrashing() {
@@ -232,5 +268,16 @@ mod tests {
     fn tight_hover_halo_scales_cleanly() {
         const { assert!(PREWARM_HALO_PX <= 32.0) };
         assert_eq!(halo_margin_px(1.5), PREWARM_HALO_PX * 1.5);
+    }
+
+    #[test]
+    fn hidden_island_never_captures_cursor_events() {
+        let bounds = (550.0, 1370.0, 0.0);
+        // Visible island hits when cursor is inside the centered pill
+        assert_eq!(compute_hit_test(false, (200.0, 40.0), (960.0, 20.0), bounds, 1.0), (true, true));
+        // Smart-hidden island never hits or triggers near-halo polling even right over the pill
+        assert_eq!(compute_hit_test(true, (200.0, 40.0), (960.0, 20.0), bounds, 1.0), (false, false));
+        // Zero-sized hit box never hits even on the exact center pixel
+        assert_eq!(compute_hit_test(false, (0.0, 0.0), (960.0, 0.0), bounds, 1.0), (false, false));
     }
 }

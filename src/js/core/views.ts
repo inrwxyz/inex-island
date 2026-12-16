@@ -13,6 +13,7 @@ const HIT_SIDE_PAD = 40;
 
 let _lastHitW = 0;
 let _lastHitH = 0;
+let _lastHidden: boolean | null = null;
 let _hitReq: IslandSize | null = null;
 let _menuCloseT: ReturnType<typeof setTimeout> | undefined;
 let _wasCompactBusy = false;
@@ -49,6 +50,21 @@ export function reportIslandSize(size: IslandSize | null | undefined): Promise<v
     .then(() => undefined)
     .catch((err) => {
       console.warn('[views] Tauri set_island_hit error:', err);
+    });
+}
+
+export function isIslandHitHidden(el: HTMLElement | null = island): boolean {
+  return !!el?.classList.contains('smart-hidden');
+}
+
+export function syncIslandHidden(force = false, el: HTMLElement | null = island): Promise<void> {
+  const hidden = isIslandHitHidden(el);
+  if (!force && hidden === _lastHidden) return Promise.resolve();
+  _lastHidden = hidden;
+  return invokeTauri('set_island_hidden', { hidden })
+    .then(() => undefined)
+    .catch((err) => {
+      console.warn('[views] Tauri set_island_hidden error:', err);
     });
 }
 
@@ -104,4 +120,10 @@ if (typeof window.ResizeObserver === 'function' && island) {
   new window.ResizeObserver(() => {
     if (_hitReq && _hitReq.height <= 112) reportIslandSize(_hitReq);
   }).observe(island);
+}
+
+if (typeof window.MutationObserver === 'function' && island) {
+  new window.MutationObserver(() => {
+    void syncIslandHidden();
+  }).observe(island, { attributes: true, attributeFilter: ['class'] });
 }

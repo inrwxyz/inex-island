@@ -4,7 +4,7 @@ import { bus } from './bus.js';
 import { invokeTauri } from './tauri.js';
 import { KEY, loadSettings, saveSettings, onSettings, applyTheme, menuSurface } from './settings.js';
 import { island } from './dom.js';
-import { reportIslandSize, ISLAND_WIN_W, isMenuView } from './views.js';
+import { reportIslandSize, syncIslandHidden, ISLAND_WIN_W, isMenuView } from './views.js';
 import { compactIslandSize, hudRestoreSize } from '../features/bluetooth/index.js';
 import { applyScreenTimeSetting } from '../features/widgets/index.js';
 import { prayerApplySettings } from '../features/prayer/index.js';
@@ -90,8 +90,10 @@ export function applySettings(): void {
   island.setAttribute('data-theme', validTheme);
   const curvedEars = SET.notch && SET.notch.style === 'curved';
   island.classList.toggle('has-curved-ears', !!curvedEars);
-  if (SET.notch.mode !== 'smart') island.classList.remove('smart-hidden');
-  else bus.emit('smart:sync');
+  if (SET.notch.mode !== 'smart') {
+    island.classList.remove('smart-hidden');
+    void syncIslandHidden();
+  } else bus.emit('smart:sync');
 
   const scale = (SET.appearance && SET.appearance.scale) ? SET.appearance.scale : 125;
   const notchZoom = scale / 100;

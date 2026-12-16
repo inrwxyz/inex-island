@@ -238,6 +238,7 @@ fn main() {
             spotlight::spotlight_search,
             spotlight::spotlight_launch,
             island_window::set_island_hit,
+            island_window::set_island_hidden,
             island_window::set_idle_memory_mode,
             island_window::pet_probe,
             settings_win::trigger_companion_demo,

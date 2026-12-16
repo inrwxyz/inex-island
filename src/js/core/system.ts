@@ -4,6 +4,7 @@ import { bus } from './bus.js';
 import { invokeTauri } from './tauri.js';
 import { loadSettings } from './settings.js';
 import { island } from './dom.js';
+import { syncIslandHidden } from './views.js';
 import {
   isDeckLayout,
   isWifiViewOpen,
@@ -257,6 +258,7 @@ export function syncSmartHidden(nextFs?: boolean): void {
   );
   const wasHidden = !!island?.classList.contains('smart-hidden');
   island?.classList.toggle('smart-hidden', shouldHide);
+  void syncIslandHidden();
   if (wasHidden !== shouldHide) {
     bus.emit('smart:visibility-change', shouldHide);
   }

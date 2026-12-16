@@ -7,6 +7,7 @@ import {
   desiredLoadIntervalMs,
   shouldPollCompactLoad
 } from '../src/js/core/system.js';
+import { isIslandHitHidden, syncIslandHidden } from '../src/js/core/views.js';
 import { ensureDefaults, esc, getPath, setPath } from '../src/js/settings/state.js';
 import { DEFAULTS } from '../src/shared.js';
 import { shouldActivateVisualizer } from '../src/js/features/equalizer/index.js';
@@ -115,5 +116,48 @@ describe('core bus, appState, and settings helpers', () => {
     expect(shouldPollCompactLoad('clock', false, true, 'cpu', 'ram')).toBe(false);
     expect(shouldPollCompactLoad('cpu', true, false, 'weather', 'weather')).toBe(true);
     expect(shouldPollCompactLoad('cycle', true, false, 'cpu', 'ram')).toBe(true);
+  });
+
+  it('syncs Smart Mode hidden state to Rust hit poller and deduplicates unchanged state', async () => {
+    const classes = new Set<string>();
+    const fakeEl = {
+      classList: {
+        contains: (c: string) => classes.has(c)
+      }
+    } as unknown as HTMLElement;
+
+    const calls: Array<{ cmd: string; hidden?: boolean }> = [];
+    const prevTauri = window.__TAURI__;
+    window.__TAURI__ = {
+      core: {
+        invoke: async <T = unknown>(cmd: string, args?: Record<string, unknown>) => {
+          calls.push({ cmd, hidden: args?.hidden as boolean | undefined });
+          return null as T;
+        }
+      }
+    };
+
+    try {
+      expect(isIslandHitHidden(fakeEl)).toBe(false);
+      await syncIslandHidden(true, fakeEl);
+      await syncIslandHidden(false, fakeEl);
+
+      classes.add('smart-hidden');
+      expect(isIslandHitHidden(fakeEl)).toBe(true);
+      await syncIslandHidden(false, fakeEl);
+      await syncIslandHidden(false, fakeEl);
+
+      classes.delete('smart-hidden');
+      expect(isIslandHitHidden(fakeEl)).toBe(false);
+      await syncIslandHidden(false, fakeEl);
+
+      expect(calls).toEqual([
+        { cmd: 'set_island_hidden', hidden: false },
+        { cmd: 'set_island_hidden', hidden: true },
+        { cmd: 'set_island_hidden', hidden: false }
+      ]);
+    } finally {
+      window.__TAURI__ = prevTauri;
+    }
   });
 });
