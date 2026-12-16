@@ -5,7 +5,7 @@ import type { ActionTileDef, AlarmItem, InexSettings } from './types/models.js';
 export const KEY = 'inex.settings.v1';
 
 export const DEFAULTS: InexSettings = {
-  general: { launchAtLogin: true, hour24: false, autoUpdate: false, lowBatteryAlert: false, lowBattery: 20, chargeToast: false, lockToast: true, copyToast: false, settingsTheme: 'system' },
+  general: { launchAtLogin: true, hour24: false, autoUpdate: false, lowBatteryAlert: false, lowBattery: 20, chargeToast: false, lockToast: true, copyToast: false, screenTimeEnabled: true, settingsTheme: 'system' },
   appearance: {
     menuLayout: 'deck',
     notchColor: '#030305', notchOpacity: 100, notchBorderColor: '#000000', notchBorderOpacity: 0, cornerRadius: 8,

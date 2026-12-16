@@ -36,6 +36,7 @@ export interface InexSettings {
     chargeToast: boolean;
     lockToast: boolean;
     copyToast: boolean;
+    screenTimeEnabled: boolean;
     settingsTheme: SettingsTheme;
   };
   appearance: {

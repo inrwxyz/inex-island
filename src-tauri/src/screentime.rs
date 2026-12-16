@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 const MIN_SECS: u64 = 2; // only 2 seconds to appear
@@ -18,6 +18,26 @@ static CUR_APP: Mutex<Option<String>> = Mutex::new(None);
 static CURRENT_DATE: Mutex<Option<String>> = Mutex::new(None);
 static LAST_INSTANT: Mutex<Option<Instant>> = Mutex::new(None);
 static ENABLED: AtomicBool = AtomicBool::new(true);
+
+fn enable_signal() -> &'static (Mutex<bool>, Condvar) {
+    static SIG: OnceLock<(Mutex<bool>, Condvar)> = OnceLock::new();
+    SIG.get_or_init(|| (Mutex::new(ENABLED.load(Ordering::Relaxed)), Condvar::new()))
+}
+
+fn notify_enable_changed(on: bool) {
+    let (lock, cvar) = enable_signal();
+    let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+    *g = on;
+    cvar.notify_all();
+}
+
+fn wait_until_enabled() {
+    let (lock, cvar) = enable_signal();
+    let g = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = cvar
+        .wait_while(g, |on| !*on && !ENABLED.load(Ordering::Relaxed))
+        .unwrap_or_else(|e| e.into_inner());
+}
 
 fn apps_lock() -> MutexGuard<'static, HashMap<String, u64>> {
     static LOCK: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
@@ -106,10 +126,32 @@ fn sync_and_prune(today_data: DayTime) -> Vec<DayTime> {
 }
 
 pub fn save() {
+    if !ENABLED.load(Ordering::Relaxed) {
+        save_cached_paths();
+        return;
+    }
     accrue();
     let today_data = compute_screen_time_today();
     let _ = sync_and_prune(today_data);
     save_cached_paths();
+}
+
+fn restore_today_from_disk() {
+    let t_str = today();
+    {
+        let mut date_g = CURRENT_DATE.lock().unwrap_or_else(|e| e.into_inner());
+        *date_g = Some(t_str.clone());
+    }
+    let disk_days = read_disk_history();
+    if let Some(today_record) = disk_days.iter().find(|d| d.date == t_str) {
+        TOTAL_SECS.store(today_record.total, Ordering::Relaxed);
+        let mut apps = apps_lock();
+        for app in &today_record.apps {
+            if !ignored(&app.exe) && !denied(&app.exe) && !junk_name(&app.exe) {
+                apps.entry(app.exe.clone()).or_insert(app.secs);
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- Windows bits
@@ -677,24 +719,11 @@ pub fn start() {
             ENABLED.store(false, Ordering::Relaxed);
         }
     }
+    notify_enable_changed(ENABLED.load(Ordering::Relaxed));
 
     // Restore saved exe paths + today's accumulated times from disk log if present
     load_saved_paths();
-    let t_str = today();
-    {
-        let mut date_g = CURRENT_DATE.lock().unwrap_or_else(|e| e.into_inner());
-        *date_g = Some(t_str.clone());
-    }
-    let disk_days = read_disk_history();
-    if let Some(today_record) = disk_days.iter().find(|d| d.date == t_str) {
-        TOTAL_SECS.store(today_record.total, Ordering::Relaxed);
-        let mut apps = apps_lock();
-        for app in &today_record.apps {
-            if !ignored(&app.exe) && !denied(&app.exe) && !junk_name(&app.exe) {
-                apps.entry(app.exe.clone()).or_insert(app.secs);
-            }
-        }
-    }
+    restore_today_from_disk();
 
     // Release the guard BEFORE accrue() below: accrue() locks LAST_INSTANT again and a std Mutex
     // is not re-entrant, so holding it here froze app setup (no island, no tray icon).
@@ -712,6 +741,10 @@ pub fn start() {
         let _ = crate::session_history::today_pc_screen_time_secs();
         let mut ticks = 0u64;
         loop {
+            if !ENABLED.load(Ordering::Relaxed) {
+                wait_until_enabled();
+                continue;
+            }
             std::thread::sleep(Duration::from_secs(TICK_SECS));
             if ENABLED.load(Ordering::Relaxed) {
                 accrue();
@@ -780,13 +813,8 @@ pub struct DayTime {
 
 pub(crate) fn compute_screen_time_today() -> DayTime {
     if !ENABLED.load(Ordering::Relaxed) {
-        let history = read_disk_history();
-        let today_str = today();
-        if let Some(today_record) = history.into_iter().find(|d| d.date == today_str) {
-            return today_record;
-        }
         return DayTime {
-            date: today_str,
+            date: today(),
             total: 0,
             apps: Vec::new(),
         };
@@ -828,7 +856,7 @@ pub async fn get_screen_time_today() -> DayTime {
 pub async fn get_screen_time_history() -> Vec<DayTime> {
     tauri::async_runtime::spawn_blocking(|| {
         if !ENABLED.load(Ordering::Relaxed) {
-            return read_disk_history();
+            return Vec::new();
         }
         accrue();
         let today_data = compute_screen_time_today();
@@ -840,18 +868,33 @@ pub async fn get_screen_time_history() -> Vec<DayTime> {
 
 #[tauri::command]
 pub fn set_screen_time_enabled(on: bool) {
-    ENABLED.store(on, Ordering::Relaxed);
+    let was = ENABLED.load(Ordering::Relaxed);
     let path = crate::startup::data_dir().join("screentime_enabled.txt");
-    let _ = std::fs::write(path, if on { "1" } else { "0" });
+    if was == on && path.exists() {
+        return;
+    }
     if on {
+        let _ = std::fs::write(&path, "1");
+        ENABLED.store(true, Ordering::Relaxed);
+        flush_midnight_rollover();
+        if TOTAL_SECS.load(Ordering::Relaxed) == 0 && apps_lock().is_empty() {
+            restore_today_from_disk();
+        }
         let mut last_g = LAST_INSTANT.lock().unwrap_or_else(|e| e.into_inner());
         *last_g = Some(Instant::now());
         let mut cur = CUR_APP.lock().unwrap_or_else(|e| e.into_inner());
         *cur = foreground_exe();
+        notify_enable_changed(true);
     } else {
-        save();
+        // Persist accumulated usage before flipping ENABLED off so disk logs remain intact.
+        if was {
+            save();
+        }
+        let _ = std::fs::write(&path, "0");
+        ENABLED.store(false, Ordering::Relaxed);
         let mut cur = CUR_APP.lock().unwrap_or_else(|e| e.into_inner());
         *cur = None;
+        notify_enable_changed(false);
     }
 }
 
@@ -1276,5 +1319,17 @@ mod tests {
         assert_eq!(tracked_date.as_deref(), Some("2026-12-02"));
         assert_eq!(total.load(Ordering::Relaxed), 0);
         assert!(apps.is_empty());
+    }
+
+    #[test]
+    fn compute_screen_time_today_returns_empty_while_disabled() {
+        use std::sync::atomic::Ordering;
+
+        let prev = super::ENABLED.swap(false, Ordering::Relaxed);
+        let snap = super::compute_screen_time_today();
+        super::ENABLED.store(prev, Ordering::Relaxed);
+
+        assert_eq!(snap.total, 0);
+        assert!(snap.apps.is_empty());
     }
 }

@@ -71,7 +71,7 @@ Two distinct layouts, switchable from Settings:
 - 5-band audio spectrum visualizer (60 Hz to 16 kHz) powered by native WASAPI loopback 512-point FFT sampling, automatically paused when media stops, when Smart Mode hides the island in fullscreen, or on views without 5-band bars.
 - Real-time volume and mute synchronization across Windows audio sessions.
 - Audio output switcher: Matched-size, flicker-free switching between default playback devices, synchronized with Classic/Glass media theme.
-- Hardware brightness control via WMI, matching Windows Fn keys and action center sliders.
+- Hardware brightness control with one-time post-install backend detection (`Wmi` on laptops with pure OS event sync, `Ddc` on desktop monitors, or `Gamma` fallback), matching Windows Fn keys and action center sliders with zero polling loops.
 
 ### Connectivity & File Transfer
 
@@ -84,7 +84,7 @@ Two distinct layouts, switchable from Settings:
 - Local disk-backed Screen Time tracking engine in Rust with live midnight rollover (`00:00`) while running continuously.
 - Tracks active foreground application usage with 30-day rolling history, automatic pruning, and filtering of temporary installers, uninstallers, setup stubs, and `%TEMP%` paths in both live tracking and stored history.
 - Resolves desktop and UWP Store application icons (with cached path lookup).
-- Master toggle switch in Settings to disable/enable tracking at any time without data loss.
+- Master toggle switch in Settings to disable/enable tracking at any time without data loss—hiding widget/Settings activity cleanly (`Screen time is off`) and sleeping at 0% idle CPU while disabled.
 - Summary display in Settings and Control Deck widgets.
 
 ---
@@ -110,7 +110,7 @@ Minimum system requirement: Windows 10 (version 1903+) or Windows 11 with WebVie
 Inex Island is engineered for minimal idle overhead (low idle CPU usage, disk-backed notes loaded on demand, lazy Spotlight indexing, and WebView2 `MEMORY_USAGE_TARGET_LEVEL_LOW` whenever collapsed to compact idle without menu thrashing) while preserving smooth native-feeling animations:
 
 - **Fixed-Size Click-Through Win32 Window**: Rather than resizing the HWND on every expand/collapse frame (which causes DWM flicker and lateral jitter), [`src-tauri/src/island_window.rs`](src-tauri/src/island_window.rs) positions the transparent overlay once via `SetWindowPos` and dynamically toggles `set_ignore_cursor_events` from a lightweight cursor hit-poller (`16ms` near the notch bounds, `100ms` elsewhere).
-- **Event-Driven over Polling**: Power state, radio toggles & adapter hot-plug, deduplicated SMTC media hooks (`live.rs`), WMI display brightness (`brightness.rs`), Core Audio session mute/device switches (`audio_events.rs`), Windows `WlanRegisterNotification` Wi-Fi scans (`wifi.rs`), WinRT Bluetooth `DeviceWatcher` hooks gated strictly by radio-on state (`bluetooth.rs`), and Win32 hotkeys / fullscreen hooks / `wevtapi` WebAuthN & Biometrics subscriptions (`native_events.rs`) are pushed via OS callbacks with zero background polling loops when features are off or idle. Hardware telemetry (`sys_stats.rs`) polls only when hovered or open in Control Deck (skipping PDH GPU/Disk queries unless requested), and WASAPI loopback FFT (`visualizer.rs`) auto-suspends whenever audio pauses, Smart Mode fullscreen hides the island, or a non-visualizer view is active.
+- **Event-Driven over Polling**: Power state, radio toggles & adapter hot-plug, deduplicated SMTC media hooks (`live.rs`), exclusive `Wmi`/`Ddc`/`Gamma` display brightness (`brightness.rs`), Core Audio session mute/device switches (`audio_events.rs`), Windows `WlanRegisterNotification` Wi-Fi scans (`wifi.rs`), WinRT Bluetooth `DeviceWatcher` hooks gated strictly by radio-on state (`bluetooth.rs`), and Win32 hotkeys / fullscreen hooks / `wevtapi` WebAuthN & Biometrics subscriptions (`native_events.rs`) are pushed via OS callbacks with zero background polling loops when features are off or idle. Hardware telemetry (`sys_stats.rs`) polls only when hovered or open in Control Deck (skipping PDH GPU/Disk queries unless requested), and WASAPI loopback FFT (`visualizer.rs`) auto-suspends whenever audio pauses, Smart Mode fullscreen hides the island, or a non-visualizer view is active.
 - **Privacy & Local-First Storage**: Zero cloud telemetry. Settings stay in WebView2 `localStorage` (`inex.settings.v1`), Quick Notes save locally as plain Markdown + PNG files, Screen Time & app icon caches live in `%LOCALAPPDATA%`, external HTTP widget lookups are restricted in Rust (`webget.rs`) to an explicit HTTPS allowlist, and browser launches validate `http(s)://` URLs without shell interpolation.
 
 For deeper component diagrams and module responsibilities, see [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
@@ -123,7 +123,7 @@ For deeper component diagrams and module responsibilities, see [ARCHITECTURE.md]
 inex-island/
 ├── styles-parts/       Modular CSS sheets, assembled into src/styles.css
 ├── scripts/            Style assembly (build-styles.mjs) and Playwright Golden UI harness
-├── tests/              Vitest unit test suite (settings, solar/prayer, currency, spotlight, clipboard, notes, p2p-codec, locker-prompt, weather-sync)
+├── tests/              Vitest unit test suite (settings, solar/prayer, currency, spotlight, clipboard, notes, p2p-codec, locker-prompt, weather-sync, brightness-screentime)
 ├── src/
 │   ├── js/
 │   │   ├── core/       Strict TypeScript core (DOM utilities, typed EventBus, state store, Tauri bridge, views)
@@ -142,7 +142,7 @@ inex-island/
     │   ├── audio.rs    Core Audio session endpoints and device switcher
     │   ├── audio_events.rs Core Audio endpoint/volume change notifications
     │   ├── bluetooth.rs Native Windows Bluetooth LE discovery and SetupAPI battery inspection
-    │   ├── brightness.rs WMI brightness controller
+    │   ├── brightness.rs First-install WMI/DDC/Gamma brightness controller with event-driven OS sync
     │   ├── clipboard.rs Clipboard history watcher and DIB/file reader
     │   ├── island_window.rs Fixed window sizing, click-through hit-testing, and cursor probe
     │   ├── live.rs     System event listeners (power, radios, media)

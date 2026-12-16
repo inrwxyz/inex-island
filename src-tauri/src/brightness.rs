@@ -1,16 +1,19 @@
-// Screen brightness through WMI (the same system Windows uses for laptop panels).
-// No PowerShell: a small worker thread keeps one WMI connection open and sleeps
-// (0 % CPU) until the slider is moved. Windows also tells us when the brightness
-// changes by itself (Fn keys, Windows quick settings, auto-brightness), so the
-// slider can follow it with no polling.
+// Screen brightness controller with first-install capability detection and zero-polling sync.
 //
-//   brightness::start(app)   once at startup (two parked threads)
-//   brightness::set(level)   slider moved
-//   brightness::current()    last known level, None on PCs without a controllable panel
+// At first run after installation, Inex Island detects once how brightness works on this PC
+// and persists the result in `brightness_mode.txt`:
+//   - Wmi   : Laptop internal panel via WMI (`WmiMonitorBrightness` / `WmiSetBrightness`)
+//             with pure event-driven `WmiMonitorBrightnessEvent` OS sync (no polling loops).
+//   - Ddc   : External desktop monitor via Win32 DDC/CI (`SetMonitorBrightness`).
+//   - Gamma : Last-resort GPU gamma ramp fallback only when neither WMI nor DDC/CI exists.
+//
+// Subsequent launches load the cached mode directly without re-probing or touching other
+// backends.
 //
 // Event: "brightness-changed" with the new level (0-100).
 
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 use std::sync::{mpsc, OnceLock};
 use tauri::AppHandle;
@@ -18,9 +21,66 @@ use tauri::AppHandle;
 use tauri::Emitter;
 
 const UNKNOWN: u32 = u32::MAX;
+const ECHO_WINDOW_MS: i64 = 2000;
 static CURRENT: AtomicU32 = AtomicU32::new(UNKNOWN);
 static LAST_SET_MS: AtomicI64 = AtomicI64::new(0);
+static LAST_SET_LEVEL: AtomicU32 = AtomicU32::new(UNKNOWN);
 static TX: OnceLock<mpsc::Sender<u32>> = OnceLock::new();
+static MODE: OnceLock<BrightnessMode> = OnceLock::new();
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BrightnessMode {
+    Wmi,
+    Ddc,
+    Gamma,
+}
+
+fn mode_path() -> PathBuf {
+    crate::startup::data_dir().join("brightness_mode.txt")
+}
+
+pub(crate) fn parse_mode(raw: &str) -> Option<BrightnessMode> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "wmi" => Some(BrightnessMode::Wmi),
+        "ddc" => Some(BrightnessMode::Ddc),
+        "gamma" => Some(BrightnessMode::Gamma),
+        _ => None,
+    }
+}
+
+pub(crate) fn mode_as_str(mode: BrightnessMode) -> &'static str {
+    match mode {
+        BrightnessMode::Wmi => "wmi",
+        BrightnessMode::Ddc => "ddc",
+        BrightnessMode::Gamma => "gamma",
+    }
+}
+
+pub(crate) fn resolve_mode(has_wmi: bool, has_ddc: bool) -> BrightnessMode {
+    if has_wmi {
+        BrightnessMode::Wmi
+    } else if has_ddc {
+        BrightnessMode::Ddc
+    } else {
+        BrightnessMode::Gamma
+    }
+}
+
+pub(crate) fn should_ignore_echo(level: u32, last_set_level: u32, elapsed_ms: i64) -> bool {
+    last_set_level != UNKNOWN
+        && level == last_set_level
+        && (0..ECHO_WINDOW_MS).contains(&elapsed_ms)
+}
+
+fn load_saved_mode() -> Option<BrightnessMode> {
+    std::fs::read_to_string(mode_path())
+        .ok()
+        .and_then(|s| parse_mode(&s))
+}
+
+fn save_mode(mode: BrightnessMode) {
+    let _ = std::fs::write(mode_path(), mode_as_str(mode));
+}
 
 fn now_ms() -> i64 {
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -30,11 +90,17 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[cfg(target_os = "windows")]
 #[derive(Deserialize, Debug)]
 #[serde(rename = "WmiMonitorBrightness")]
 #[serde(rename_all = "PascalCase")]
 struct MonitorBrightness {
+    #[serde(default = "default_true")]
+    active: bool,
     current_brightness: u8,
 }
 
@@ -49,9 +115,12 @@ struct BrightnessEvent {
 #[cfg(target_os = "windows")]
 #[derive(Deserialize, Debug)]
 #[serde(rename = "WmiMonitorBrightnessMethods")]
+#[serde(rename_all = "PascalCase")]
 struct MonitorMethods {
     #[serde(rename = "__Path")]
     path: String,
+    #[serde(default = "default_true")]
+    active: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -62,11 +131,7 @@ struct SetBrightnessIn {
     brightness: u8,
 }
 
-#[cfg(target_os = "windows")]
-#[derive(Deserialize, Debug)]
-struct NoOut {}
-
-/// Last known brightness (0-100). None when this PC has no WMI-controllable panel.
+/// Last known brightness (0-100). None when brightness is not yet initialized.
 pub fn current() -> Option<u32> {
     let v = CURRENT.load(Ordering::Relaxed);
     if v == UNKNOWN {
@@ -76,10 +141,11 @@ pub fn current() -> Option<u32> {
     }
 }
 
-/// Ask for a new brightness. Returns at once; the worker thread applies it.
+/// Ask for a new brightness (0-100). Returns at once; the worker thread applies it.
 pub fn set(level: u32) {
     let level = level.min(100);
     CURRENT.store(level, Ordering::Relaxed);
+    LAST_SET_LEVEL.store(level, Ordering::Relaxed);
     LAST_SET_MS.store(now_ms(), Ordering::Relaxed);
     if let Some(tx) = TX.get() {
         let _ = tx.send(level);
@@ -90,6 +156,59 @@ pub fn set(level: u32) {
 fn connect() -> Option<wmi::WMIConnection> {
     let com = wmi::COMLibrary::new().ok()?;
     wmi::WMIConnection::with_namespace_path("root\\WMI", com).ok()
+}
+
+#[cfg(target_os = "windows")]
+fn read_wmi_brightness(con: &wmi::WMIConnection) -> Option<u32> {
+    let list = con.query::<MonitorBrightness>().ok()?;
+    list.iter()
+        .find(|b| b.active)
+        .or_else(|| list.first())
+        .map(|b| (b.current_brightness as u32).min(100))
+}
+
+#[cfg(target_os = "windows")]
+fn exec_wmi_set(con: &wmi::WMIConnection, level: u32) -> Result<bool, ()> {
+    let items: Vec<MonitorMethods> = con
+        .raw_query("SELECT * FROM WmiMonitorBrightnessMethods")
+        .map_err(|_| ())?;
+    if items.is_empty() {
+        return Ok(false);
+    }
+    let has_active = items.iter().any(|m| m.active);
+    let mut applied = false;
+    for m in items.iter().filter(|m| !has_active || m.active) {
+        con.exec_instance_method::<MonitorMethods, SetBrightnessIn, ()>(
+            &m.path,
+            "WmiSetBrightness",
+            SetBrightnessIn {
+                timeout: 0,
+                brightness: level.min(100) as u8,
+            },
+        )
+        .map_err(|_| ())?;
+        applied = true;
+    }
+    Ok(applied)
+}
+
+#[cfg(target_os = "windows")]
+fn apply_wmi_brightness(con: &mut Option<wmi::WMIConnection>, level: u32) {
+    if con.is_none() {
+        *con = connect();
+    }
+    let first_ok = match con.as_ref() {
+        Some(c) => exec_wmi_set(c, level).unwrap_or(false),
+        None => false,
+    };
+    if first_ok {
+        return;
+    }
+    // Reconnect once in case the WMI/COM session went stale after sleep or display reset.
+    *con = connect();
+    if let Some(c) = con.as_ref() {
+        let _ = exec_wmi_set(c, level);
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -107,8 +226,7 @@ fn apply_hardware_brightness(level: u32) {
     unsafe {
         let dc = GetDC(HWND::default());
         if !dc.is_invalid() {
-            // Level is 0 to 100.
-            // Minimum visible brightness factor is 0.15 (so screen doesn't go pitch black at 0)
+            // Last-resort software fallback when neither WMI nor DDC/CI is available.
             let factor = 0.15 + (level.min(100) as f64 / 100.0) * 0.85;
             let mut ramp = [0u16; 768];
             for i in 0..256 {
@@ -140,7 +258,7 @@ fn apply_desktop_monitor_brightness(level: u32) {
             let mut monitors = vec![PHYSICAL_MONITOR::default(); count as usize];
             if GetPhysicalMonitorsFromHMONITOR(hmonitor, &mut monitors).is_ok() {
                 for mon in &monitors {
-                    let _ = SetMonitorBrightness(mon.hPhysicalMonitor, level);
+                    let _ = SetMonitorBrightness(mon.hPhysicalMonitor, level.min(100));
                 }
                 let _ = DestroyPhysicalMonitors(&monitors);
             }
@@ -170,7 +288,7 @@ fn get_desktop_monitor_brightness() -> Option<u32> {
                 let res = GetMonitorBrightness(monitors[0].hPhysicalMonitor, &mut min, &mut cur, &mut max);
                 let _ = DestroyPhysicalMonitors(&monitors);
                 if res != 0 {
-                    return Some(cur);
+                    return Some(cur.min(100));
                 }
             }
         }
@@ -179,86 +297,141 @@ fn get_desktop_monitor_brightness() -> Option<u32> {
 }
 
 #[cfg(target_os = "windows")]
+fn ensure_mode() -> BrightnessMode {
+    if let Some(&m) = MODE.get() {
+        return m;
+    }
+    if let Some(saved) = load_saved_mode() {
+        let _ = MODE.set(saved);
+        return saved;
+    }
+    let wmi_val = connect().and_then(|c| read_wmi_brightness(&c));
+    let ddc_val = if wmi_val.is_none() {
+        get_desktop_monitor_brightness()
+    } else {
+        None
+    };
+    let mode = resolve_mode(wmi_val.is_some(), ddc_val.is_some());
+    save_mode(mode);
+    let _ = MODE.set(mode);
+    mode
+}
+
+#[cfg(target_os = "windows")]
 fn worker(rx: mpsc::Receiver<u32>) {
     let mut con: Option<wmi::WMIConnection> = None;
     while let Ok(first) = rx.recv() {
-        // the slider sends many values while dragging: wait a moment and keep only the last
+        // The slider sends bursts while dragging: wait briefly and apply only the latest value.
         std::thread::sleep(std::time::Duration::from_millis(30));
         let mut level = first;
         while let Ok(v) = rx.try_recv() {
             level = v;
         }
+        let level = level.min(100);
 
-        // 1. Physical desktop monitor hardware brightness via DDC/CI
-        apply_desktop_monitor_brightness(level);
-
-        // 2. Direct hardware display gamma ramp (works on 100% laptops & desktop monitors)
-        apply_hardware_brightness(level);
-
-        // 3. Also try WMI for native laptop panel firmware brightness
-        if con.is_none() {
-            con = connect();
-        }
-        if let Some(c) = con.as_ref() {
-            let items: Vec<MonitorMethods> = c
-                .raw_query("SELECT * FROM WmiMonitorBrightnessMethods")
-                .unwrap_or_default();
-            for m in items {
-                let _ = c.exec_instance_method::<MonitorMethods, SetBrightnessIn, NoOut>(
-                    &m.path,
-                    "WmiSetBrightness",
-                    SetBrightnessIn { timeout: 0, brightness: level as u8 },
-                );
-            }
+        match ensure_mode() {
+            BrightnessMode::Wmi => apply_wmi_brightness(&mut con, level),
+            BrightnessMode::Ddc => apply_desktop_monitor_brightness(level),
+            BrightnessMode::Gamma => apply_hardware_brightness(level),
         }
     }
 }
 
 #[cfg(target_os = "windows")]
+fn emit_level(app: &AppHandle, level: u32) {
+    let level = level.min(100);
+    if CURRENT.swap(level, Ordering::Relaxed) != level {
+        let _ = app.emit("brightness-changed", level);
+    }
+}
+
+#[cfg(target_os = "windows")]
 fn event_thread(app: AppHandle) {
-    let mut initialized = false;
+    let saved = load_saved_mode();
+    let mut con: Option<wmi::WMIConnection> = None;
 
-    // 1. Try native desktop monitor DDC/CI first
-    if let Some(cur) = get_desktop_monitor_brightness() {
-        CURRENT.store(cur, Ordering::Relaxed);
-        let _ = app.emit("brightness-changed", cur);
-        initialized = true;
-    }
+    let mode = match saved {
+        Some(m) => {
+            let _ = MODE.set(m);
+            m
+        }
+        None => {
+            // First run after install: detect once which backend this hardware supports.
+            let c = connect();
+            let wmi_initial = c.as_ref().and_then(read_wmi_brightness);
+            let ddc_initial = if wmi_initial.is_none() {
+                get_desktop_monitor_brightness()
+            } else {
+                None
+            };
+            let detected = resolve_mode(wmi_initial.is_some(), ddc_initial.is_some());
+            save_mode(detected);
+            let _ = MODE.set(detected);
+            crate::startup::log(&format!("brightness: detected mode={}", mode_as_str(detected)));
+            con = c;
+            if let Some(lvl) = wmi_initial.or(ddc_initial) {
+                emit_level(&app, lvl);
+            }
+            detected
+        }
+    };
 
-    // 2. Try WMI for laptop panel
-    let con = connect();
-    if let Some(c) = con.as_ref() {
-        if let Ok(list) = c.query::<MonitorBrightness>() {
-            if let Some(b) = list.first() {
-                CURRENT.store(b.current_brightness as u32, Ordering::Relaxed);
-                let _ = app.emit("brightness-changed", b.current_brightness as u32);
-                initialized = true;
+    match mode {
+        BrightnessMode::Ddc => {
+            if CURRENT.load(Ordering::Relaxed) == UNKNOWN {
+                let lvl = get_desktop_monitor_brightness().unwrap_or(100);
+                emit_level(&app, lvl);
+            }
+            // Desktop monitor buttons do not push Win32 events: exit with zero background loops.
+        }
+        BrightnessMode::Gamma => {
+            if CURRENT.load(Ordering::Relaxed) == UNKNOWN {
+                emit_level(&app, 100);
             }
         }
-    }
-
-    // If neither returned a value, default to 100 so slider is initialized
-    if !initialized && CURRENT.load(Ordering::Relaxed) == UNKNOWN {
-        CURRENT.store(100, Ordering::Relaxed);
-        let _ = app.emit("brightness-changed", 100u32);
-    }
-
-    let Some(c) = con else { return };
-    loop {
-        if let Ok(events) = c.raw_notification::<BrightnessEvent>("SELECT * FROM WmiMonitorBrightnessEvent") {
-            for ev in events.flatten() {
-                let level = ev.brightness as u32;
-                // ignore the echo of our own change
-                if now_ms() - LAST_SET_MS.load(Ordering::Relaxed) < 2000 {
-                    continue;
+        BrightnessMode::Wmi => {
+            let mut backoff_secs = 5u64;
+            loop {
+                if con.is_none() {
+                    con = connect();
                 }
-                if CURRENT.swap(level, Ordering::Relaxed) != level {
-                    let _ = app.emit("brightness-changed", level);
+                if let Some(c) = con.as_ref() {
+                    if let Some(lvl) = read_wmi_brightness(c) {
+                        emit_level(&app, lvl);
+                    } else if CURRENT.load(Ordering::Relaxed) == UNKNOWN {
+                        emit_level(&app, 100);
+                    }
+
+                    if let Ok(events) =
+                        c.raw_notification::<BrightnessEvent>("SELECT * FROM WmiMonitorBrightnessEvent")
+                    {
+                        for item in events {
+                            match item {
+                                Ok(ev) => {
+                                    backoff_secs = 5;
+                                    let level = (ev.brightness as u32).min(100);
+                                    let elapsed = now_ms() - LAST_SET_MS.load(Ordering::Relaxed);
+                                    let last_lvl = LAST_SET_LEVEL.load(Ordering::Relaxed);
+                                    if should_ignore_echo(level, last_lvl, elapsed) {
+                                        continue;
+                                    }
+                                    emit_level(&app, level);
+                                }
+                                // Stop iterating immediately on WMI error instead of spinning in flatten().
+                                Err(_) => break,
+                            }
+                        }
+                    }
+                } else if CURRENT.load(Ordering::Relaxed) == UNKNOWN {
+                    emit_level(&app, 100);
                 }
+
+                // Event stream ended or WMI reset (e.g., display sleep/wake): drop stale COM handle and reconnect calmly.
+                con = None;
+                std::thread::sleep(std::time::Duration::from_secs(backoff_secs));
+                backoff_secs = (backoff_secs * 2).min(60);
             }
         }
-        // the subscription ended or could not start: try again later (a sleeping thread costs nothing)
-        std::thread::sleep(std::time::Duration::from_secs(60));
     }
 }
 
@@ -275,14 +448,43 @@ pub fn start(app: AppHandle) {
     let _ = app;
 }
 
-// Brightness goes through WMI on a worker thread (brightness.rs): no PowerShell.
+// Brightness runs on the detected backend thread (brightness.rs): no PowerShell.
 #[tauri::command]
 pub fn set_system_brightness(level: u32) {
     set(level);
 }
 
-/// Last known brightness, or None when this PC has no controllable panel.
+/// Last known brightness, or None when not yet initialized.
 #[tauri::command]
 pub fn get_system_brightness() -> Option<u32> {
     current()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mode_as_str, parse_mode, resolve_mode, should_ignore_echo, BrightnessMode, UNKNOWN};
+
+    #[test]
+    fn resolves_and_roundtrips_brightness_modes_exclusively() {
+        assert_eq!(resolve_mode(true, true), BrightnessMode::Wmi);
+        assert_eq!(resolve_mode(true, false), BrightnessMode::Wmi);
+        assert_eq!(resolve_mode(false, true), BrightnessMode::Ddc);
+        assert_eq!(resolve_mode(false, false), BrightnessMode::Gamma);
+
+        for mode in [BrightnessMode::Wmi, BrightnessMode::Ddc, BrightnessMode::Gamma] {
+            assert_eq!(parse_mode(mode_as_str(mode)), Some(mode));
+        }
+        assert_eq!(parse_mode(" WMI \n"), Some(BrightnessMode::Wmi));
+        assert_eq!(parse_mode("unknown"), None);
+    }
+
+    #[test]
+    fn ignores_only_matching_recent_self_echo_never_os_changes() {
+        assert!(!should_ignore_echo(50, UNKNOWN, 100));
+        assert!(should_ignore_echo(50, 50, 200));
+        // OS / Fn-key changed to a different level right after slider drag -> must NOT ignore!
+        assert!(!should_ignore_echo(70, 50, 200));
+        // Outside echo window -> must NOT ignore
+        assert!(!should_ignore_echo(50, 50, 2500));
+    }
 }

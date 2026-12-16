@@ -64,6 +64,8 @@ jobs:
             - 🎵 **Smooth Uniform 5-Band Equalizer (`equalizer.css`, `equalizer/index.ts`)**: Fixed uneven HiDPI bar widths (`2px` integer layout) while preserving fluid `0.08s` `transform` smoothing and `33ms` `requestAnimationFrame` updates under `shouldActivateVisualizer` visibility guards.
             - 📤 **Nexus Share Compact Island Progress (`nexus_bridge.rs`, `nexus-share.ts`)**: Wired incoming `InexIslandNexus` `nexus_share` transfer events cleanly to the compact notch progress bar, transfer speed readout, completion toast, and chime.
             - ✨ **Animations Enabled by Default & Visual Style Cards (`shared.ts`, `settings/`)**: Enabled Animations (`tray`, `receive`, `send`) by default on fresh installs with live visual mini-pill chooser cards and automatic stage preview playback.
+            - ☀️ **Exclusive Brightness Detection & Zero-Loop Sync (`brightness.rs`, `installer-hooks.nsh`, `brightness/`, `menu/`)**: Detects `Wmi` (laptop internal panel), `Ddc` (external monitor), or `Gamma` fallback once after install (zero polling loops), uses only the detected backend without double-dimming, syncs live sliders/Control Deck on open, and reflects Windows/Fn-key changes immediately.
+            - ⏱️ **Screen Time Off-State Persistence & Zero Idle CPU (`screentime.rs`, `shared.ts`, `widgets/`, `settings/screentime.ts`)**: Fixed `screenTimeEnabled: false` resetting on reload, immediately shows `"Screen time is off"` in the widget and `"Today (Off)"` in Settings while preserving prior logs on disk, and suspends the background tracker via `Condvar` at 0% idle CPU when disabled.
 
             ### 📦 Installation
             Download `Inex Island___VERSION___x64-setup.exe` below and run the installer.

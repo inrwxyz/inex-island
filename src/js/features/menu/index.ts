@@ -28,6 +28,7 @@ import { eqKick } from '../equalizer/index.js';
 import { syncDeckWeatherUI, getActiveWeatherIcon, weather, wxdCloseDeck } from '../weather/index.js';
 import { refreshBtCaption, compactIslandSize } from '../bluetooth/index.js';
 import { setVolumeUI, syncMediaAppVolume } from '../volume/index.js';
+import { setBrightUI } from '../brightness/index.js';
 import { updateClocks, initClock } from '../clock/index.js';
 import type { IslandSize } from '../../../types/models.js';
 
@@ -296,6 +297,7 @@ export function openControlMenu(): void {
       refreshBtCaption();
       if (typeof window.refreshWifiNow === 'function') void window.refreshWifiNow();
       refreshMic();
+      invokeTauri<number | null>('get_system_brightness').then(setBrightUI);
     });
   } else {
     renderQuickActionTiles();
@@ -308,6 +310,7 @@ export function openControlMenu(): void {
       refreshBtCaption();
       if (typeof window.refreshWifiNow === 'function') void window.refreshWifiNow();
       refreshMic();
+      invokeTauri<number | null>('get_system_brightness').then(setBrightUI);
     });
   }
 }

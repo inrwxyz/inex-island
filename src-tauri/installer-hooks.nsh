@@ -2,6 +2,7 @@
   DetailPrint "Closing existing Inex Island instances..."
   nsExec::Exec 'taskkill /F /IM inex-island.exe'
   nsExec::Exec 'taskkill /F /IM dynamic-notch.exe'
+  Delete "$LOCALAPPDATA\com.inex.island\brightness_mode.txt"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL

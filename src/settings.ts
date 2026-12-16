@@ -366,15 +366,14 @@ function initEvents(): void {
         commit(path, on);
         if (path === 'general.launchAtLogin') invoke('set_autostart', { on });
         if (path === 'general.screenTimeEnabled') {
-          invoke('set_screen_time_enabled', { on });
           const stBadge = document.getElementById('st-tracking-state');
           if (stBadge) {
             stBadge.textContent = on ? 'Tracking' : 'Off';
             stBadge.style.color = on ? 'var(--mint, #20c997)' : 'var(--faint, #8e8e93)';
           }
           const dayHeader = document.getElementById('st-day-header');
-          if (dayHeader) dayHeader.textContent = on ? 'Today' : 'Today (Tracking Off)';
-          renderScreenTimeData();
+          if (dayHeader) dayHeader.textContent = on ? 'Today' : 'Today (Off)';
+          void invoke('set_screen_time_enabled', { on }).then(() => renderScreenTimeData());
         }
         syncVisibility();
       }

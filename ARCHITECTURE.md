@@ -49,7 +49,7 @@ Background CPU usage stays near zero when idle because state updates rely on OS 
 | **Radios (Wi-Fi / BT)** | WinRT radio watchers & WLAN notifications (`live.rs`, `radios.rs`) | Updates state only on adapter or link change |
 | **Auth, Windows & Hotkey Events** | `SetWinEventHook` + `EvtSubscribe` (`native_events.rs`) | Pushes credential/WebAuthN/Biometrics HUDs, fullscreen transitions, global hotkeys, and shutdown signals |
 | **Audio Volume & Devices** | COM `IAudioEndpointVolumeCallback` & `IMMNotificationClient` (`audio_events.rs`) | Wakes UI only on mute/volume/default-device change |
-| **Display Brightness** | WMI `WmiMonitorBrightnessEvent` (`brightness.rs`) | Ignores self-echo for 2s, emits OS-initiated changes |
+| **Display Brightness** | First-install detection (`Wmi`/`Ddc`/`Gamma`) + `WmiMonitorBrightnessEvent` (`brightness.rs`) | Zero polling loops; reconnects WMI on wake, ignores only matching recent self-echoes, and emits OS/Fn-key changes |
 | **Clipboard** | `WM_CLIPBOARDUPDATE` + image/screenshot watcher (`clipboard.rs`) | Fires on copy events only |
 | **CPU / GPU / Disk / Net** | `sys_stats.rs` (`GetSystemTimes`, PDH, `GetDiskFreeSpaceExW`) | Invoked by frontend only while Stats / Widgets panels are active |
 | **5-Band Visualizer** | Core Audio loopback + `rustfft` (`visualizer.rs`) | Paused when media is stopped or compact visualizer is hidden |
@@ -67,6 +67,6 @@ Background CPU usage stays near zero when idle because state updates rely on OS 
 - **CSS Assembly**: `scripts/build-styles.mjs` concatenates `styles-parts/*.css` into `src/styles.css`.
 - **Frontend Bundle**: Vite 8 compiles `src/main.ts`, `src/settings.ts`, and `src/shared.ts` with `tsc --noEmit` strict typechecking (`strict: true`, `allowJs: false`).
 - **Automated Tests**:
-  - `npm test` (Vitest): Unit tests for coordinate/theme calculation, settings migration, clock/solar math, spotlight URL resolution, clipboard hashing, and currency formatting.
+  - `npm test` (Vitest): Unit tests for coordinate/theme calculation, settings migration, clock/solar math, spotlight URL resolution, clipboard hashing, currency formatting, and brightness/screen-time state sync.
   - `npm run test:rust` (`cargo test`): Unit tests covering clipboard DIB generation, WAV chime synthesis, file transfer safety/chunking, session history `wevtapi` parsing, URL sanitization, HTTP host allowlisting, Bluetooth classification, and Screen Time path filtering.
   - `npm run test:golden`: Builds `dist/`, runs Playwright against `index.html` & `settings.html` with a deterministic mocked Tauri bridge, exercises runtime tab interactions, verifies zero console/page errors, and compares 9 baseline views pixel-for-pixel via `pixelmatch`.

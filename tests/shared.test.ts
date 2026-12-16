@@ -58,8 +58,10 @@ describe('shared settings and theme helpers', () => {
   it('persists settings and validates stored alarms', () => {
     const custom = structuredClone(DEFAULTS);
     custom.share.deviceName = 'Inex-PC';
+    custom.general.screenTimeEnabled = false;
     save(custom);
     expect(load().share.deviceName).toBe('Inex-PC');
+    expect(load().general.screenTimeEnabled).toBe(false);
     expect(localStorage.getItem('island_pc_name')).toBe('Inex-PC');
 
     localStorage.setItem(

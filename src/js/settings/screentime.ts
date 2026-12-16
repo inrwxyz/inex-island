@@ -1,4 +1,8 @@
-import { invoke, esc } from './state.js';
+import { invoke, esc, S, getPath } from './state.js';
+
+function isScreenTimeEnabled(): boolean {
+  return getPath<boolean>(S, 'general.screenTimeEnabled', true) !== false;
+}
 
 interface AppUsageEntry {
   exe: string;
@@ -164,7 +168,10 @@ function bindModeToggle(): void {
   if (!btns.length) return;
   btns.forEach((btn) => {
     btn.classList.toggle('on', btn.dataset.stMode === stViewMode);
+    if (btn.dataset.stBound === '1') return;
+    btn.dataset.stBound = '1';
     btn.addEventListener('click', async () => {
+      if (!isScreenTimeEnabled()) return;
       const nextMode = (btn.dataset.stMode as 'apps' | 'sessions') || 'apps';
       if (nextMode === stViewMode) return;
       stViewMode = nextMode;
@@ -176,10 +183,38 @@ function bindModeToggle(): void {
         await ensureSessionCache();
       }
 
+      if (!isScreenTimeEnabled()) return;
       renderBarsForActiveMode();
       renderSelectedDayView();
     });
   });
+}
+
+function renderScreenTimeOffState(): void {
+  stHistoryCache = [];
+  stSessionCache = null;
+
+  const stBadge = document.getElementById('st-tracking-state');
+  if (stBadge) {
+    stBadge.textContent = 'Off';
+    stBadge.style.color = 'var(--faint, #8e8e93)';
+  }
+  const startLbl = document.getElementById('st-chart-start-date');
+  if (startLbl) startLbl.textContent = '--';
+  const container = document.getElementById('st-bars-container');
+  if (container) {
+    container.innerHTML = `<div style="margin:auto;font-size:12px;color:var(--faint)">Screen time is off</div>`;
+  }
+  const dayHdr = document.getElementById('st-day-header');
+  if (dayHdr) dayHdr.textContent = 'Today (Off)';
+  const totLbl = document.getElementById('st-total-label');
+  if (totLbl) totLbl.textContent = 'Total';
+  const totVal = document.getElementById('st-total-val');
+  if (totVal) totVal.textContent = 'Off';
+  const listEl = document.getElementById('st-app-list');
+  if (listEl) {
+    listEl.innerHTML = `<div class="st-app-row"><div class="st-app-name" style="color:var(--faint);width:auto">Screen time is off — saved logs are preserved until cleared</div></div>`;
+  }
 }
 
 export async function renderScreenTimeData(): Promise<void> {
@@ -187,9 +222,20 @@ export async function renderScreenTimeData(): Promise<void> {
   if (!container) return;
 
   stViewMode = 'apps';
+  bindModeToggle();
+  setupHistoryClear();
+
+  if (!isScreenTimeEnabled()) {
+    renderScreenTimeOffState();
+    return;
+  }
 
   try {
     const rawHistory = (await invoke<RawHistoryDay[]>('get_screen_time_history')) || [];
+    if (!isScreenTimeEnabled()) {
+      renderScreenTimeOffState();
+      return;
+    }
     const histMap: Record<string, RawHistoryDay> = {};
     for (const d of rawHistory) {
       if (d && d.date) histMap[d.date] = d;
@@ -201,10 +247,8 @@ export async function renderScreenTimeData(): Promise<void> {
     });
     stSelectedDayIdx = 29;
 
-    bindModeToggle();
     renderBarsForActiveMode();
     renderSelectedDayView();
-    setupHistoryClear();
 
     // Warm PC session cache quietly in the background so switching to Screen Time is instant.
     void ensureSessionCache();

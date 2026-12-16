@@ -296,7 +296,7 @@ function screentimePage(): string {
         <span>Today</span>
       </div>
     </div>
-    <div class="lb" id="st-day-header">${isStEnabled ? 'Today' : 'Today (Tracking Off)'}</div>
+    <div class="lb" id="st-day-header">${isStEnabled ? 'Today' : 'Today (Off)'}</div>
     <div class="gp" id="st-day-card">
       <div class="rw st-total-row">
         <div class="t" id="st-total-label">Total</div>

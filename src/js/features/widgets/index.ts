@@ -64,10 +64,29 @@ export function wgAgo(ms: number): string {
   return h < 24 ? h + 'h ago' : Math.floor(h / 24) + 'd ago';
 }
 
+let wgStFetchedAt = 0;
+let wgLastSt: ScreenTimeTodayResponse | null = null;
+let wgStReqId = 0;
+let wgLastAppliedStOn: boolean | null = null;
+
 export function applyScreenTimeSetting(): void {
   const on = wgStOn();
-  invokeTauri('set_screen_time_enabled', { on }).catch(() => {});
-  void wgRefreshScreenTime();
+  const changed = wgLastAppliedStOn !== on;
+  wgLastAppliedStOn = on;
+  if (!on) {
+    void wgRefreshScreenTime(true);
+    if (changed) void invokeTauri('set_screen_time_enabled', { on: false }).catch(() => {});
+    return;
+  }
+  if (!changed) {
+    void wgRefreshScreenTime();
+    return;
+  }
+  void invokeTauri('set_screen_time_enabled', { on: true })
+    .catch(() => {})
+    .finally(() => {
+      void wgRefreshScreenTime(true);
+    });
 }
 
 export function wgSetTab(name: string): void {
@@ -206,35 +225,39 @@ export function wgDrawStList(apps: ScreenTimeApp[]): void {
   });
 }
 
-export function wgLoadIcons(apps: ScreenTimeApp[]): void {
+export function wgLoadIcons(apps: ScreenTimeApp[], reqId = wgStReqId): void {
   const need = apps.map((a) => a.exe).filter((e) => !(e in wgIcons));
   if (!need.length) return;
   need.forEach((e) => { wgIcons[e] = ''; });
   invokeTauri<Record<string, string>>('get_app_icons', { exes: need }).then((map) => {
-    if (!map) return;
+    if (!map || reqId !== wgStReqId || !wgStOn()) return;
     Object.keys(map).forEach((k) => { wgIcons[k] = map[k]; });
     wgDrawStList(apps);
   }).catch((err) => console.warn('Promise rejected in widgets/index.js:', err));
 }
 
-let wgStFetchedAt = 0;
-let wgLastSt: ScreenTimeTodayResponse | null = null;
-
-function wgPaintScreenTime(d: ScreenTimeTodayResponse): void {
+function wgPaintScreenTime(d: ScreenTimeTodayResponse, reqId: number): void {
+  if (reqId !== wgStReqId || !wgStOn()) return;
   wgText('wg-st-total', wgFmtShort(d.total));
   const apps = (d.apps || []).slice(0, 3);
   wgStRings = apps.map((a) => ({ name: a.name, secs: a.secs, color: wgAppColor(a) }));
   wgDrawRings(d.total || 0);
   wgDrawStList(apps);
-  wgLoadIcons(apps);
+  wgLoadIcons(apps, reqId);
 }
 
 export async function wgRefreshScreenTime(force = false): Promise<void> {
+  const reqId = ++wgStReqId;
+  const card = wgEl('wg-screentime');
   const totalHead = wgEl('wg-st-total');
   const headSpan = totalHead?.parentElement;
 
   if (!wgStOn()) {
-    if (totalHead) totalHead.textContent = 'Off';
+    wgLastSt = null;
+    wgStFetchedAt = 0;
+    wgStRings = [];
+    card?.classList.add('is-off');
+    wgEl('wg-st-tip')?.classList.add('hidden');
     if (headSpan) headSpan.innerHTML = '<strong id="wg-st-total" style="color:var(--menu-fg-dim);font-weight:600">Off</strong>';
     const svg = wgEl('wg-st-svg');
     if (svg) svg.innerHTML = '';
@@ -242,11 +265,12 @@ export async function wgRefreshScreenTime(force = false): Promise<void> {
     if (list) list.innerHTML = '<div class="wg-st-app"><span style="opacity:0.75">Screen time is off</span><em style="opacity:0.5;font-size:9.5px">In Settings</em></div>';
     return;
   }
+  card?.classList.remove('is-off');
   if (headSpan && !(headSpan.textContent || '').includes('session')) {
     headSpan.innerHTML = '<strong id="wg-st-total" style="color:#f5f5f7;font-weight:600">0m</strong> session';
   }
   if (wgLastSt) {
-    wgPaintScreenTime(wgLastSt);
+    wgPaintScreenTime(wgLastSt, reqId);
     if (!force && Date.now() - wgStFetchedAt < 10_000) return;
   }
   let d: ScreenTimeTodayResponse | null = null;
@@ -255,10 +279,10 @@ export async function wgRefreshScreenTime(force = false): Promise<void> {
   } catch (err) {
     console.warn('Tauri get_screen_time_today failed:', err);
   }
-  if (!d) return;
+  if (!d || reqId !== wgStReqId || !wgStOn()) return;
   wgLastSt = d;
   wgStFetchedAt = Date.now();
-  wgPaintScreenTime(d);
+  wgPaintScreenTime(d, reqId);
 }
 
 export function wgRingTip(e: MouseEvent): void {
@@ -266,6 +290,10 @@ export function wgRingTip(e: MouseEvent): void {
   const card = wgEl('wg-screentime');
   const tip = wgEl('wg-st-tip');
   if (!svg || !card || !tip) return;
+  if (!wgStOn()) {
+    tip.classList.add('hidden');
+    return;
+  }
   const r = svg.getBoundingClientRect();
   const k = r.width / 56;
   const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) / k;
