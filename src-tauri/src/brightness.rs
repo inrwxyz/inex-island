@@ -127,7 +127,8 @@ struct MonitorMethods {
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
 struct SetBrightnessIn {
-    timeout: u32,
+    // WMI IWbemClassObject::Put requires VT_I4 for uint32 Timeout and VT_UI1 for uint8 Brightness.
+    timeout: i32,
     brightness: u8,
 }
 
@@ -168,10 +169,17 @@ fn read_wmi_brightness(con: &wmi::WMIConnection) -> Option<u32> {
 }
 
 #[cfg(target_os = "windows")]
-fn exec_wmi_set(con: &wmi::WMIConnection, level: u32) -> Result<bool, ()> {
+fn has_wmi_methods(con: &wmi::WMIConnection) -> bool {
+    con.raw_query::<MonitorMethods>("SELECT * FROM WmiMonitorBrightnessMethods")
+        .map(|items| !items.is_empty())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "windows")]
+fn exec_wmi_set(con: &wmi::WMIConnection, level: u32) -> Result<bool, String> {
     let items: Vec<MonitorMethods> = con
         .raw_query("SELECT * FROM WmiMonitorBrightnessMethods")
-        .map_err(|_| ())?;
+        .map_err(|e| format!("query WmiMonitorBrightnessMethods: {e:?}"))?;
     if items.is_empty() {
         return Ok(false);
     }
@@ -179,14 +187,14 @@ fn exec_wmi_set(con: &wmi::WMIConnection, level: u32) -> Result<bool, ()> {
     let mut applied = false;
     for m in items.iter().filter(|m| !has_active || m.active) {
         con.exec_instance_method::<MonitorMethods, SetBrightnessIn, ()>(
-            &m.path,
             "WmiSetBrightness",
+            &m.path,
             SetBrightnessIn {
                 timeout: 0,
                 brightness: level.min(100) as u8,
             },
         )
-        .map_err(|_| ())?;
+        .map_err(|e| format!("exec WmiSetBrightness ({}): {e:?}", m.path))?;
         applied = true;
     }
     Ok(applied)
@@ -198,7 +206,7 @@ fn apply_wmi_brightness(con: &mut Option<wmi::WMIConnection>, level: u32) {
         *con = connect();
     }
     let first_ok = match con.as_ref() {
-        Some(c) => exec_wmi_set(c, level).unwrap_or(false),
+        Some(c) => matches!(exec_wmi_set(c, level), Ok(true)),
         None => false,
     };
     if first_ok {
@@ -206,8 +214,13 @@ fn apply_wmi_brightness(con: &mut Option<wmi::WMIConnection>, level: u32) {
     }
     // Reconnect once in case the WMI/COM session went stale after sleep or display reset.
     *con = connect();
-    if let Some(c) = con.as_ref() {
-        let _ = exec_wmi_set(c, level);
+    match con.as_ref() {
+        Some(c) => {
+            if let Err(err) = exec_wmi_set(c, level) {
+                crate::startup::log(&format!("brightness: wmi set failed: {err}"));
+            }
+        }
+        None => crate::startup::log("brightness: wmi reconnect failed"),
     }
 }
 
@@ -297,6 +310,25 @@ fn get_desktop_monitor_brightness() -> Option<u32> {
 }
 
 #[cfg(target_os = "windows")]
+fn detect_mode_and_level() -> (BrightnessMode, Option<u32>, Option<wmi::WMIConnection>) {
+    let con = connect();
+    let wmi_initial = con
+        .as_ref()
+        .filter(|c| has_wmi_methods(c))
+        .and_then(read_wmi_brightness);
+    let ddc_initial = if wmi_initial.is_none() {
+        get_desktop_monitor_brightness()
+    } else {
+        None
+    };
+    let mode = resolve_mode(wmi_initial.is_some(), ddc_initial.is_some());
+    save_mode(mode);
+    let _ = MODE.set(mode);
+    crate::startup::log(&format!("brightness: detected mode={}", mode_as_str(mode)));
+    (mode, wmi_initial.or(ddc_initial), con)
+}
+
+#[cfg(target_os = "windows")]
 fn ensure_mode() -> BrightnessMode {
     if let Some(&m) = MODE.get() {
         return m;
@@ -305,16 +337,7 @@ fn ensure_mode() -> BrightnessMode {
         let _ = MODE.set(saved);
         return saved;
     }
-    let wmi_val = connect().and_then(|c| read_wmi_brightness(&c));
-    let ddc_val = if wmi_val.is_none() {
-        get_desktop_monitor_brightness()
-    } else {
-        None
-    };
-    let mode = resolve_mode(wmi_val.is_some(), ddc_val.is_some());
-    save_mode(mode);
-    let _ = MODE.set(mode);
-    mode
+    detect_mode_and_level().0
 }
 
 #[cfg(target_os = "windows")]
@@ -357,19 +380,9 @@ fn event_thread(app: AppHandle) {
         }
         None => {
             // First run after install: detect once which backend this hardware supports.
-            let c = connect();
-            let wmi_initial = c.as_ref().and_then(read_wmi_brightness);
-            let ddc_initial = if wmi_initial.is_none() {
-                get_desktop_monitor_brightness()
-            } else {
-                None
-            };
-            let detected = resolve_mode(wmi_initial.is_some(), ddc_initial.is_some());
-            save_mode(detected);
-            let _ = MODE.set(detected);
-            crate::startup::log(&format!("brightness: detected mode={}", mode_as_str(detected)));
+            let (detected, initial_lvl, c) = detect_mode_and_level();
             con = c;
-            if let Some(lvl) = wmi_initial.or(ddc_initial) {
+            if let Some(lvl) = initial_lvl {
                 emit_level(&app, lvl);
             }
             detected
