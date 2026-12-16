@@ -6,8 +6,8 @@ import type { InexSettings } from '../../../types/models.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-const _tokens: Record<AnimationCategoryKey, number> = { tray: 0, receive: 0, send: 0 };
-const _cleanups: Record<AnimationCategoryKey, (() => void) | null> = { tray: null, receive: null, send: null };
+const _tokens: Record<AnimationCategoryKey, number> = { tray: 0, receive: 0, send: 0, voice: 0 };
+const _cleanups: Record<AnimationCategoryKey, (() => void) | null> = { tray: null, receive: null, send: null, voice: null };
 
 export function prefersReducedMotion(): boolean {
   try {
@@ -48,6 +48,7 @@ export function cleanupAllAnimations(): void {
   cleanupChannel('tray');
   cleanupChannel('receive');
   cleanupChannel('send');
+  cleanupChannel('voice');
 }
 
 export function ensureStage(): HTMLElement {
@@ -197,6 +198,7 @@ export function getAnimConfig(): InexSettings['animations'] {
     enabled: false,
     tray: { enabled: false, id: 'bounce' },
     receive: { enabled: false, id: 'radar' },
-    send: { enabled: false, id: 'beam' }
+    send: { enabled: false, id: 'beam' },
+    voice: { enabled: false, id: 'orbit' }
   };
 }

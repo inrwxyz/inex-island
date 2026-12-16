@@ -9,6 +9,12 @@ import { updateClocks } from '../clock/index.js';
 import { refreshMedia } from '../media/index.js';
 import { startTimerWithSecs } from '../timer/index.js';
 import { hudRestoreSize } from '../bluetooth/index.js';
+import {
+  isIslandVoiceMounted,
+  mountIslandVoice,
+  setIslandVoiceLevel,
+  unmountIslandVoice
+} from '../animations/voice/index.js';
 
 interface NexusPayload {
   level?: number;
@@ -301,8 +307,6 @@ const NX_GLYPH: Record<string, string> = {
   folderDel: BIO_SVGS.folderDel,
   phone: BIO_SVGS.phone,
   phoneOff: BIO_SVGS.phoneOff,
-  wake: '<div class="nx-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>',
-  thinking: '<div class="nx-aurora" aria-hidden="true"><b></b><b></b><b></b></div>',
   fail: `<svg class="bio-check-svg nx-fail-svg" viewBox="0 0 44 44" width="44" height="44" fill="none">
     <circle class="fillc" cx="22" cy="22" r="17" fill="rgba(255,69,58,0.16)"/>
     <circle class="ring" cx="22" cy="22" r="17" stroke="#ff453a" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 22 22)"/>
@@ -336,6 +340,7 @@ export function nexusClearTimers(): void {
 }
 
 export function nexusCleanup(): void {
+  unmountIslandVoice();
   const island = document.getElementById('island');
   const box = document.getElementById('c-biometric-box');
   const glyph = document.getElementById('bio-glyph-wrap');
@@ -356,6 +361,7 @@ export function nexusCleanup(): void {
 
 export function nexusAbort(): void {
   if (!nxActive && !nxExiting) return;
+  unmountIslandVoice();
   nexusClearTimers();
   const island = document.getElementById('island');
   if (island) island.classList.remove('biometric-active', 'hud-pre', 'hud-out', 'hud-back', 'bio-hud', 'island-locker-glow');
@@ -395,6 +401,7 @@ export function nexusEnter(): boolean {
   if (island.classList.contains('biometric-active') || island.classList.contains('bio-hud')) return false;
 
   nexusClearTimers();
+  unmountIslandVoice();
   nxActive = true;
   nxMode = '';
   glyph.innerHTML = '';
@@ -429,13 +436,32 @@ export function nexusSetMode(
   if (mode !== nxMode) {
     nxMode = mode;
     clearTimeout(nxSwapT);
-    const html = mode === 'done' ? BIO_SVGS.check : (NX_GLYPH[mode] || '');
-    const cur = glyph.firstElementChild;
-    if (cur) {
-      cur.classList.add('bio-leave');
-      nxSwapT = setTimeout(() => { glyph.innerHTML = html; }, 150);
+    const isVoice = mode === 'wake' || mode === 'thinking';
+    if (isVoice) {
+      if (isIslandVoiceMounted(glyph)) {
+        mountIslandVoice(glyph, mode);
+      } else {
+        const cur = glyph.firstElementChild;
+        if (cur) {
+          cur.classList.add('bio-leave');
+          nxSwapT = setTimeout(() => { mountIslandVoice(glyph, mode); }, 150);
+        } else {
+          mountIslandVoice(glyph, mode);
+        }
+      }
     } else {
-      glyph.innerHTML = html;
+      const html = mode === 'done' ? BIO_SVGS.check : (NX_GLYPH[mode] || '');
+      const cur = glyph.firstElementChild;
+      if (cur) {
+        cur.classList.add('bio-leave');
+        nxSwapT = setTimeout(() => {
+          unmountIslandVoice();
+          glyph.innerHTML = html;
+        }, 150);
+      } else {
+        unmountIslandVoice();
+        glyph.innerHTML = html;
+      }
     }
     if (mode === 'done' && glow !== false && island) {
       island.classList.add('island-locker-glow');
@@ -485,13 +511,9 @@ export function nexusExit(): void {
   }, 170);
 }
 
-// Mic loudness (0..1) from Nexus drives the listening bars; without it they keep their idle motion.
+// Mic loudness (0..1) from Nexus drives the listening bands; without it they keep their idle motion.
 export function nexusSetLevel(payload: NexusPayload | undefined): void {
-  const raw = payload ? (payload.level ?? payload.amp ?? payload.volume ?? payload.rms) : undefined;
-  const wave = document.querySelector<HTMLElement>('#bio-glyph-wrap .nx-wave');
-  if (!wave || raw === undefined || raw === null) return;
-  const lv = Math.max(0, Math.min(1, Number(raw) || 0));
-  wave.style.setProperty('--lv', lv.toFixed(3));
+  setIslandVoiceLevel(payload);
 }
 
 export function triggerNexusVoiceAnimation(status: string, text?: string, payload?: NexusPayload): void {

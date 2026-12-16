@@ -3569,35 +3569,9 @@ body {
 .mx-time, .mx-time b, .mx-time span, .mx-weather { white-space: nowrap; }
 
 /* ==================== NEXUS VOICE glyphs ==================== */
-/* The island itself is the Face ID / unlock card (.biometric-active, 92 x 92); only the glyph inside differs. */
-.nx-wave { display: flex; align-items: center; justify-content: center; gap: 3px; height: 38px; }
-.nx-wave i {
-  display: block; width: 3.5px; height: 34px; border-radius: 2px; flex: 0 0 3.5px;
-  background: linear-gradient(180deg, #8ff3ff 0%, #30d158 100%);
-  box-shadow: 0 0 7px rgba(90, 220, 230, 0.35);
-  transform-origin: center;
-  animation: nxBar var(--t, 1s) ease-in-out var(--dl, 0s) infinite alternate;
-}
-.nx-wave i:nth-child(1) { --h: 0.38; --t: 0.95s; --dl: -0.30s; }
-.nx-wave i:nth-child(2) { --h: 0.64; --t: 0.80s; --dl: -0.55s; }
-.nx-wave i:nth-child(3) { --h: 0.86; --t: 1.05s; --dl: -0.10s; }
-.nx-wave i:nth-child(4) { --h: 1.00; --t: 0.90s; --dl: -0.70s; }
-.nx-wave i:nth-child(5) { --h: 0.82; --t: 1.10s; --dl: -0.40s; }
-.nx-wave i:nth-child(6) { --h: 0.60; --t: 0.85s; --dl: -0.20s; }
-.nx-wave i:nth-child(7) { --h: 0.36; --t: 1.00s; --dl: -0.60s; }
-@keyframes nxBar { 0% { transform: scaleY(0.16); } 100% { transform: scaleY(calc(0.16 + (var(--h, 1) - 0.16) * var(--lv, 1))); } }
+/* Voice 5-band animations live in src/js/features/animations/voice.css; keep fail shake for HUD failure glyph. */
 .nx-fail-svg { animation: bioPop 0.55s cubic-bezier(0.34, 1.7, 0.64, 1) both, nxShake 0.4s 0.3s ease-in-out; }
 @keyframes nxShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-
-.nx-aurora { position: relative; width: 38px; height: 38px; animation: nxPop 0.55s cubic-bezier(0.34, 1.7, 0.64, 1) both; }
-.nx-aurora b { position: absolute; border-radius: 50%; }
-.nx-aurora b:nth-child(1) { inset: 0; opacity: 0.95; filter: blur(5px); background: conic-gradient(from 0deg, #5ac8fa, #30d158, #bf5af2, #5ac8fa); animation: nxSpin 2.2s linear infinite; }
-.nx-aurora b:nth-child(2) { inset: 5px; filter: blur(1.5px); mix-blend-mode: screen; background: conic-gradient(from 180deg, rgba(255,255,255,0), rgba(255,255,255,0.85), rgba(255,255,255,0) 60%); animation: nxSpin 1.4s linear infinite reverse; }
-.nx-aurora b:nth-child(3) { inset: 12px; background: radial-gradient(circle, #fff 0%, rgba(255,255,255,0) 70%); animation: nxPulse 1.3s ease-in-out infinite; }
-@keyframes nxSpin { to { transform: rotate(360deg); } }
-@keyframes nxPulse { 0%, 100% { transform: scale(0.7); opacity: 0.55; } 50% { transform: scale(1.15); opacity: 1; } }
-@keyframes nxPop { 0% { transform: scale(0.55); opacity: 0; filter: blur(4px); } 100% { transform: scale(1); opacity: 1; filter: blur(0); } }
-.nx-wave { animation: nxPop 0.5s cubic-bezier(0.34, 1.7, 0.64, 1) both; }
 
 
 /* ==================== Control Deck: Inex Drop incoming offer (Accept / Decline) ==================== */
@@ -4638,6 +4612,38 @@ body {
   .anim-trace-pulse {
     animation: none;
   }
+}
+
+/* Feature: animations/voice.css */
+/* Nexus Voice 5-Band Animation CSS (Orbit Flow / Ribbon Vortex / Prism Turbine) */
+.nx-voice-stage {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: nxVoicePop 0.5s cubic-bezier(0.34, 1.7, 0.64, 1) both;
+}
+
+.nx-voice-rotor {
+  position: relative;
+  width: 42px;
+  height: 42px;
+}
+
+.nx-vband {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 999px;
+  transform-origin: center center;
+  will-change: transform, width, height, opacity;
+}
+
+@keyframes nxVoicePop {
+  0% { transform: scale(0.55); opacity: 0; filter: blur(4px); }
+  100% { transform: scale(1); opacity: 1; filter: blur(0); }
 }
 
 /* Feature: battery/battery.css */

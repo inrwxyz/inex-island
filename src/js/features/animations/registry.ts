@@ -1,5 +1,5 @@
 // Extensible Animation Registry for Inex Island
-export type AnimationCategoryKey = 'tray' | 'receive' | 'send';
+export type AnimationCategoryKey = 'tray' | 'receive' | 'send' | 'voice';
 
 export interface AnimationModule {
   id: string;

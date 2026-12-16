@@ -8,6 +8,7 @@ import {
   TRAY_ANIM_OPTS,
   RECEIVE_ANIM_OPTS,
   SEND_ANIM_OPTS,
+  VOICE_ANIM_OPTS,
   MEDIA_CARD_OPTS,
   type ChoiceOption,
   type OptionTuple
@@ -155,6 +156,9 @@ function animCardPreviewHtml(id: string): string {
   }
   if (id === 'trace') {
     return `<div class="ac-pv-stage"><span class="ac-pill mid trace"><i class="ac-dot green"></i><i class="ac-line"></i></span></div>`;
+  }
+  if (id === 'orbit' || id === 'vortex' || id === 'prism') {
+    return `<div class="ac-pv-stage"><span class="ac-pill mid voice ac-v-${id}"><i></i><i></i><i></i><i></i><i></i></span></div>`;
   }
   return `<div class="ac-pv-stage"><span class="ac-pill mid"><span class="ac-beam"><i></i></span></span></div>`;
 }
@@ -376,6 +380,8 @@ function animationsPage(): string {
   const curRecv = RECEIVE_ANIM_OPTS.find((o) => o.id === recvId) || RECEIVE_ANIM_OPTS[0];
   const sendId = getPath(S, 'animations.send.id', 'beam');
   const curSend = SEND_ANIM_OPTS.find((o) => o.id === sendId) || SEND_ANIM_OPTS[0];
+  const voiceId = getPath(S, 'animations.voice.id', 'orbit');
+  const curVoice = VOICE_ANIM_OPTS.find((o) => o.id === voiceId) || VOICE_ANIM_OPTS[0];
 
   return `
     <div class="lb">Preview</div>
@@ -407,6 +413,11 @@ function animationsPage(): string {
     ${card([
       row('Send & share animation', '', `<span class="g-animsend"><span class="val" id="anim-cur-send">${esc(curSend.label)}</span>${btn('send-choose', UI.sendOpen ? 'Close' : 'Choose')}</span>${sw('animations.send.enabled', true)}`),
       `<div class="g-animsend g-sendopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="send">${animCardsHtml(SEND_ANIM_OPTS, curSend.id, 'send')}</div></div>`
+    ], 'g-anims')}
+    <div class="lb g-anims">Voice (Nexus)</div>
+    ${card([
+      row('Voice & thinking animation', '', `<span class="g-animvoice"><span class="val" id="anim-cur-voice">${esc(curVoice.label)}</span>${btn('voice-choose', UI.voiceOpen ? 'Close' : 'Choose')}</span>${sw('animations.voice.enabled', true)}`),
+      `<div class="g-animvoice g-voiceopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="voice">${animCardsHtml(VOICE_ANIM_OPTS, curVoice.id, 'voice')}</div></div>`
     ], 'g-anims')}
   `;
 }

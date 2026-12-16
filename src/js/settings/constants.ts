@@ -82,6 +82,12 @@ export const SEND_ANIM_OPTS: ChoiceOption[] = [
   { id: 'trace', label: 'Edge Trace', desc: 'Perimeter light synced with Floating pill or Bezel status edge' }
 ];
 
+export const VOICE_ANIM_OPTS: ChoiceOption[] = [
+  { id: 'orbit', label: 'Orbit Flow', desc: '5 capsules bounce with voice, then curl into a 5-orb orbit' },
+  { id: 'vortex', label: 'Ribbon Vortex', desc: 'Aurora wave bars swirl into a spinning curved ring' },
+  { id: 'prism', label: 'Prism Turbine', desc: 'Spring-bounce bars pivot into a 5-blade turbine spin' }
+];
+
 export const MEDIA_CARD_OPTS: ChoiceOption[] = [
   { id: 'classic', label: 'Classic', desc: 'Island surface synced with your notch colour and ambient glow' },
   { id: 'glass', label: 'Glass Card', desc: 'Independent frosted blur card with glowing backdrop & wave seek' }

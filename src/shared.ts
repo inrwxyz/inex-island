@@ -48,7 +48,8 @@ export const DEFAULTS: InexSettings = {
     enabled: true,
     tray: { enabled: true, id: 'bounce' },
     receive: { enabled: true, id: 'radar' },
-    send: { enabled: true, id: 'beam' }
+    send: { enabled: true, id: 'beam' },
+    voice: { enabled: true, id: 'orbit' }
   }
 };
 
@@ -153,6 +154,9 @@ export function load(): InexSettings {
       }
       if (base.animations && base.animations.receive && !['radar', 'notch'].includes(base.animations.receive.id)) {
         base.animations.receive.id = 'radar';
+      }
+      if (base.animations && base.animations.voice && !['orbit', 'vortex', 'prism'].includes(base.animations.voice.id)) {
+        base.animations.voice.id = 'orbit';
       }
     }
     delete base.macMenu;

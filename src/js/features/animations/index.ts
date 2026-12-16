@@ -10,17 +10,22 @@ import { trayBounce } from './tray/bounce.js';
 import { receiveRadar } from './receive/radar.js';
 import { sendBeam } from './send/beam.js';
 import { sendTrace } from './send/trace.js';
+import { voiceOrbit, voiceVortex, voicePrism } from './voice/index.js';
 
 registerAnimation(trayBounce);
 registerAnimation(receiveRadar);
 registerAnimation(sendBeam);
 registerAnimation(sendTrace);
+registerAnimation(voiceOrbit);
+registerAnimation(voiceVortex);
+registerAnimation(voicePrism);
 
 let _lastProgTs = 0;
 const _demoHandles: Record<AnimationCategoryKey, Array<ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>>> = {
   tray: [],
   receive: [],
-  send: []
+  send: [],
+  voice: []
 };
 let _activeSendDemo: { id: string; anim: AnimationModule; tok: number } | null = null;
 let _sendDemoToken = 0;
@@ -153,6 +158,15 @@ export function playAnimationDemo(category: AnimationCategoryKey, id?: string): 
       }
     }, 170);
     _demoHandles.send.push(t);
+    return;
+  }
+  if (category === 'voice') {
+    const fn = window.triggerNexusVoiceAnimation;
+    if (typeof fn !== 'function') return;
+    fn('wake', 'Listening', { level: 0.85 });
+    const tThink = setTimeout(() => fn('thinking', 'Thinking'), 1800);
+    const tDone = setTimeout(() => fn('done', 'Done'), 3800);
+    _demoHandles.voice.push(tThink, tDone);
   }
 }
 

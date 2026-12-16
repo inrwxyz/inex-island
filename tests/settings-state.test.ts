@@ -9,8 +9,9 @@ import {
 } from '../src/js/core/system.js';
 import { isIslandHitHidden, syncIslandHidden } from '../src/js/core/views.js';
 import { ensureDefaults, esc, getPath, setPath } from '../src/js/settings/state.js';
-import { DEFAULTS } from '../src/shared.js';
+import { DEFAULTS, load as loadSharedSettings } from '../src/shared.js';
 import { shouldActivateVisualizer } from '../src/js/features/equalizer/index.js';
+import { resolveVoiceStyle, VOICE_STYLE_IDS } from '../src/js/features/animations/voice/index.js';
 
 describe('core bus, appState, and settings helpers', () => {
   beforeEach(() => {
@@ -107,7 +108,21 @@ describe('core bus, appState, and settings helpers', () => {
     expect(DEFAULTS.animations.tray.enabled).toBe(true);
     expect(DEFAULTS.animations.receive.enabled).toBe(true);
     expect(DEFAULTS.animations.send.enabled).toBe(true);
+    expect(DEFAULTS.animations.voice).toEqual({ enabled: true, id: 'orbit' });
     expect(DEFAULTS.companion.enabled).toBe(false);
+  });
+
+  it('resolves and validates Nexus 5-band voice animation styles cleanly', () => {
+    expect(VOICE_STYLE_IDS).toEqual(['orbit', 'vortex', 'prism']);
+    expect(resolveVoiceStyle('orbit')).toBe('orbit');
+    expect(resolveVoiceStyle('vortex')).toBe('vortex');
+    expect(resolveVoiceStyle('prism')).toBe('prism');
+    expect(resolveVoiceStyle('invalid')).toBe('orbit');
+
+    localStorage.setItem('inex.settings.v1', JSON.stringify({ animations: { voice: { enabled: true, id: 'bad-id' } } }));
+    expect(loadSharedSettings().animations.voice?.id).toBe('orbit');
+    localStorage.setItem('inex.settings.v1', JSON.stringify({ animations: { voice: { enabled: true, id: 'vortex' } } }));
+    expect(loadSharedSettings().animations.voice?.id).toBe('vortex');
   });
 
   it('polls compact system load only while hovered unless compact pill explicitly displays cpu/ram/cycle', () => {

@@ -3,12 +3,18 @@ import { S, getPath } from './state.js';
 import { SKINS, type SkinTuple } from './constants.js';
 import { ic } from './ui.js';
 import { clockText, pillStyle, pill, stage, hud, lockCard, refreshPreviews } from './previews.js';
+import { createVoiceRig, resolveVoiceStyle, type VoiceRig } from '../features/animations/voice/index.js';
 
 let _activeTimer: Array<ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>> = [];
+let _activeVoiceRig: VoiceRig | null = null;
 let _playToken = 0;
 
 function clearPlayback(): void {
   _playToken++;
+  if (_activeVoiceRig) {
+    _activeVoiceRig.destroy();
+    _activeVoiceRig = null;
+  }
   while (_activeTimer.length) {
     const id = _activeTimer.pop();
     if (id !== undefined) {
@@ -205,5 +211,41 @@ export function playStagePreview(kind: string | undefined): void {
       }
     }, 150);
     _activeTimer.push(iv);
+    return;
+  }
+
+  if (kind === 'anim-voice') {
+    const voiceId = resolveVoiceStyle(getPath<string>(S, 'animations.voice.id', 'orbit'));
+    const inner = `<span class="pv-voice-glyph"><span class="pv-voice-mount"></span>` +
+      `<svg class="pv-voice-ok" viewBox="0 0 44 44" fill="none"><circle class="fc" cx="22" cy="22" r="17" fill="rgba(48,209,88,0.16)"/><circle class="ring" cx="22" cy="22" r="17" stroke="#30d158" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 22 22)"/><path class="tick" d="M14 22.5l6 6 11-12.5" stroke="#30d158" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+      `</span><b class="lk-lbl pv-voice-lbl">Listening</b>`;
+    host.innerHTML = stage(`<div class="pv-anim-play">${pill(inner, 'lock pv-voice-card', 92)}</div>`, 'pv-playing');
+    const mount = host.querySelector<HTMLElement>('.pv-voice-mount');
+    const lbl = host.querySelector<HTMLElement>('.pv-voice-lbl');
+    const cardEl = host.querySelector<HTMLElement>('.pv-voice-card');
+    if (mount) {
+      _activeVoiceRig = createVoiceRig(mount, {
+        style: voiceId,
+        initialMode: 'wake',
+        autoWave: true,
+        alwaysAnimate: true
+      });
+    }
+    const tThink = setTimeout(() => {
+      if (_playToken !== tok) return;
+      _activeVoiceRig?.setMode('thinking');
+      if (lbl) lbl.textContent = 'Thinking';
+    }, 1900);
+    const tDone = setTimeout(() => {
+      if (_playToken !== tok) return;
+      if (_activeVoiceRig) {
+        _activeVoiceRig.destroy();
+        _activeVoiceRig = null;
+      }
+      cardEl?.classList.add('is-done');
+      if (lbl) lbl.textContent = 'Done';
+    }, 4000);
+    _activeTimer.push(tThink, tDone);
+    restore(5200);
   }
 }

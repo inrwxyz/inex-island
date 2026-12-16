@@ -150,6 +150,7 @@ export interface InexSettings {
     tray: { enabled: boolean; id: string };
     receive: { enabled: boolean; id: string };
     send: { enabled: boolean; id: string };
+    voice?: { enabled: boolean; id: string };
   };
   macMenu?: Record<string, unknown>;
 }

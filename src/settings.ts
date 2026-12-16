@@ -57,12 +57,14 @@ function syncVisibility(): void {
   g('gTrayopen', UI.trayOpen);
   g('gRecvopen', UI.recvOpen);
   g('gSendopen', UI.sendOpen);
+  g('gVoiceopen', UI.voiceOpen);
   g('gMcopen', UI.mcOpen);
   g('gWelledit', UI.wellEdit);
   g('gAnims', getPath(S, 'animations.enabled', true));
   g('gAnimtray', getPath(S, 'animations.tray.enabled', true));
   g('gAnimrecv', getPath(S, 'animations.receive.enabled', true));
   g('gAnimsend', getPath(S, 'animations.send.enabled', true));
+  g('gAnimvoice', getPath(S, 'animations.voice.enabled', true));
 }
 
 let curTab = 'notch';
@@ -110,6 +112,7 @@ const DRAWER_TOGGLES: Array<[act: string, flag: string, onLbl: string, offLbl: s
   ['tray-choose', 'trayOpen', 'Close', 'Choose'],
   ['recv-choose', 'recvOpen', 'Close', 'Choose'],
   ['send-choose', 'sendOpen', 'Close', 'Choose'],
+  ['voice-choose', 'voiceOpen', 'Close', 'Choose'],
   ['mc-choose', 'mcOpen', 'Close', 'Choose'],
   ['well-edit', 'wellEdit', 'Done', 'Edit'],
   ['snd-edit', 'sndEdit', 'Done', 'Edit'],
@@ -352,7 +355,7 @@ function initEvents(): void {
 
     if ((el = t.closest<HTMLElement>('[data-anim-play]'))) {
       const cat = el.dataset.animPlay;
-      const defId = cat === 'tray' ? 'bounce' : cat === 'receive' ? 'radar' : 'beam';
+      const defId = cat === 'tray' ? 'bounce' : cat === 'receive' ? 'radar' : cat === 'send' ? 'beam' : 'orbit';
       const id = getPath(S, `animations.${cat}.id`, defId);
       invoke('trigger_animation_demo', { category: cat, id });
       return;

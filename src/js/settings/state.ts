@@ -39,6 +39,7 @@ export interface SettingsUIState {
   trayOpen: boolean;
   recvOpen: boolean;
   sendOpen: boolean;
+  voiceOpen: boolean;
   mcOpen: boolean;
   wellEdit: boolean;
   sndEdit: boolean;
@@ -55,6 +56,7 @@ export const UI: SettingsUIState = {
   trayOpen: false,
   recvOpen: false,
   sendOpen: false,
+  voiceOpen: false,
   mcOpen: false,
   wellEdit: false,
   sndEdit: false,
