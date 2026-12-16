@@ -68,6 +68,19 @@ interface BandFrame {
   glow: string;
 }
 
+export function computeVoiceBarHeight(
+  speechLevel: number,
+  envelope: number,
+  wave: number
+): { barH: number; activeAmp: number } {
+  const clamped = Math.max(0, Math.min(1, speechLevel));
+  const activeAmp = Math.pow(clamped, 0.85);
+  const flutter = 0.76 + 0.24 * wave;
+  const idleRipple = 1.0 * wave * (1 - activeAmp * 0.6);
+  const barH = Math.max(4.5, Math.min(35, 5.5 + (28.5 * envelope * activeAmp * flutter) + idleRipple));
+  return { barH, activeAmp };
+}
+
 function computeBandFrame(
   style: VoiceAnimStyle,
   i: number,
@@ -81,14 +94,12 @@ function computeBandFrame(
   const spacing = style === 'vortex' ? 7.6 : 7.8;
   const barX = (i - 2) * spacing;
 
-  const wave1 = Math.sin(t * 6.4 - PHASES[i]);
-  const wave2 = Math.sin(t * 10.2 + i * 1.45) * 0.35;
+  const wave = Math.sin(t * 9.5 - PHASES[i]);
   const speechMod = autoWave && mode === 'wake'
-    ? (0.68 + 0.32 * Math.sin(t * 2.7)) * voiceLevel
+    ? (0.48 + 0.52 * Math.max(0, Math.sin(t * 2.8) * 0.7 + Math.sin(t * 6.1) * 0.3)) * voiceLevel
     : voiceLevel;
-  const energy = Math.max(0.18, Math.min(1.0, (0.52 + 0.48 * (wave1 * 0.72 + wave2)) * (0.35 + 0.65 * speechMod)));
-  const barH = 6 + (28 * ENVELOPE[i] * energy);
-  const barY = style === 'prism' ? -wave1 * 2.4 * speechMod : 0;
+  const { barH, activeAmp } = computeVoiceBarHeight(speechMod, ENVELOPE[i], wave);
+  const barY = style === 'prism' ? -wave * (2.6 * activeAmp) : 0;
 
   const baseDeg = i * 72;
   const theta = ((baseDeg + spinAngle) * Math.PI) / 180;
@@ -163,8 +174,8 @@ export function createVoiceRig(container: HTMLElement, opts: VoiceRigOptions = {
   const autoWave = !!opts.autoWave;
   const alwaysAnimate = !!opts.alwaysAnimate;
 
-  let targetLevel = 0.72;
-  let currentLevel = 0.72;
+  let targetLevel = autoWave ? 0.85 : 0.0;
+  let currentLevel = autoWave ? 0.85 : 0.0;
   let morphProgress = mode === 'thinking' ? 1 : 0;
   let spinAngle = 0;
   let rafId = 0;
@@ -220,7 +231,9 @@ export function createVoiceRig(container: HTMLElement, opts: VoiceRigOptions = {
     lastTime = now;
     const t = now / 1000;
 
-    currentLevel = lerp(currentLevel, targetLevel, Math.min(1, dt * 14));
+    // Fast attack so syllables pop immediately, smoother release when speech pauses.
+    const levelRate = targetLevel > currentLevel ? 28 : 11;
+    currentLevel = lerp(currentLevel, targetLevel, Math.min(1, dt * levelRate));
     const targetMorph = mode === 'thinking' ? 1 : 0;
     const morphSpeed = 4.2;
     if (morphProgress < targetMorph) {
@@ -267,7 +280,7 @@ export function createVoiceRig(container: HTMLElement, opts: VoiceRigOptions = {
       if (raw === undefined || raw === null) return;
       const num = Number(raw);
       if (!Number.isFinite(num)) return;
-      targetLevel = Math.max(0.18, Math.min(1, num));
+      targetLevel = Math.max(0, Math.min(1, num));
     },
     destroy(): void {
       destroyed = true;
@@ -284,6 +297,7 @@ export function createVoiceRig(container: HTMLElement, opts: VoiceRigOptions = {
 
 let islandRig: VoiceRig | null = null;
 let islandHost: HTMLElement | null = null;
+let pendingLevel: number | null = null;
 
 export function isIslandVoiceMounted(glyphWrap: HTMLElement | null): boolean {
   return !!(
@@ -301,7 +315,10 @@ export function mountIslandVoice(glyphWrap: HTMLElement, mode: VoiceAnimMode): v
     islandRig.setMode(mode);
     return;
   }
-  unmountIslandVoice();
+  if (islandRig) {
+    islandRig.destroy();
+    islandRig = null;
+  }
   islandHost = glyphWrap;
   islandRig = createVoiceRig(glyphWrap, {
     style,
@@ -309,12 +326,20 @@ export function mountIslandVoice(glyphWrap: HTMLElement, mode: VoiceAnimMode): v
     autoWave: false,
     alwaysAnimate: false
   });
+  if (pendingLevel !== null) {
+    islandRig.setLevel(pendingLevel);
+  }
 }
 
 export function setIslandVoiceLevel(payload: { level?: number; amp?: number; volume?: number; rms?: number } | undefined): void {
-  if (!islandRig || !payload) return;
+  if (!payload) return;
   const raw = payload.level ?? payload.amp ?? payload.volume ?? payload.rms;
-  islandRig.setLevel(raw);
+  if (raw === undefined || raw === null) return;
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return;
+  const clamped = Math.max(0, Math.min(1, num));
+  pendingLevel = clamped;
+  islandRig?.setLevel(clamped);
 }
 
 export function unmountIslandVoice(): void {
@@ -323,4 +348,5 @@ export function unmountIslandVoice(): void {
     islandRig = null;
   }
   islandHost = null;
+  pendingLevel = null;
 }

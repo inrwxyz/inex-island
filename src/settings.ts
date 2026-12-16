@@ -82,7 +82,11 @@ function renderAll(): void {
   }).join('');
 
   const P = buildPages();
-  pages.innerHTML = Object.keys(P).map((k) => `<div class="pg${k === curTab ? ' on' : ''}" id="p-${k}">${P[k]}</div>`).join('');
+  pages.innerHTML = Object.keys(P).map((k) => {
+    const html = P[k] || '';
+    const pinCls = html.includes('class="pg-pin"') ? ' has-pin' : '';
+    return `<div class="pg${k === curTab ? ' on' : ''}${pinCls}" id="p-${k}">${html}</div>`;
+  }).join('');
 
   applyTheme(S.general?.settingsTheme);
   syncVisibility();
@@ -142,7 +146,9 @@ function go(id: string | undefined): void {
   const targetPage = document.getElementById('p-' + id);
   if (targetPage && (id === 'notch' || id === 'companion' || id === 'screentime')) {
     const P = buildPages();
-    targetPage.innerHTML = P[id] || '';
+    const html = P[id] || '';
+    targetPage.classList.toggle('has-pin', html.includes('class="pg-pin"'));
+    targetPage.innerHTML = html;
   }
   document.querySelectorAll('.pg').forEach((p) => p.classList.toggle('on', p.id === 'p-' + id));
   document.querySelectorAll<HTMLElement>('.nv').forEach((n) => n.classList.toggle('on', n.dataset.id === id));
@@ -298,7 +304,7 @@ function initEvents(): void {
         mm.classList.remove('up');
         mm.style.maxHeight = '';
         mm.classList.add('open');
-        const sc = el.closest('.mn2') || document.getElementById('win');
+        const sc = el.closest('.pg-scroll, .mn2') || document.getElementById('win');
         const scRect = sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
         const btnRect = el.getBoundingClientRect();
         const roomBelow = Math.max(120, Math.floor(scRect.bottom - btnRect.bottom - 12));

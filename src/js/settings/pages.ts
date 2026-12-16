@@ -65,6 +65,10 @@ function marketRow(label: string, path: string): string {
   return row(label, '', `<div style="display:flex;gap:8px;align-items:center">${input}${dd}</div>`);
 }
 
+function pinnedPage(pinHtml: string, scrollHtml: string): string {
+  return `<div class="pg-pin">${pinHtml}</div><div class="pg-scroll">${scrollHtml}</div>`;
+}
+
 function notchPage(): string {
   const notchStyle = S.notch?.style || 'curved';
   const compOn = !!(getPath(S, 'animations.enabled', false) && getPath(S, 'companion.enabled', false));
@@ -77,8 +81,9 @@ function notchPage(): string {
     ...(compOn ? [['pet', 'Companion Pet'] as OptionTuple] : []),
     ['cycle', 'Auto cycle']
   ];
-  return `
-    ${pv('notch')}
+  return pinnedPage(
+    pv('notch'),
+    `
     ${card([
       `<div class="rw"><div class="t">Notch style</div></div>
        <div class="tg" data-path="notch.style">
@@ -99,7 +104,8 @@ function notchPage(): string {
       row('Colour', '', `<input type="color" id="notchColorPicker" value="${S.appearance?.notchColor || '#030305'}" style="cursor:pointer;border:0;background:none;width:30px;height:24px;">`),
       row('Opacity', '', sl('appearance.notchOpacity', 20, 100, '%', 100))
     ])}
-  `;
+  `
+  );
 }
 
 function menuPage(): string {
@@ -176,9 +182,9 @@ function animCardsHtml(opts: ChoiceOption[], curId: string, cat: string): string
 function musicPage(): string {
   const cardId = getPath(S, 'notch.mediaCard', 'glass');
   const curCard = MEDIA_CARD_OPTS.find((o) => o.id === cardId) || MEDIA_CARD_OPTS[0];
-  return `
-    ${pv('music')}
-    ${card([
+  return pinnedPage(
+    pv('music'),
+    card([
       row('Music mode', '', sw('notch.musicMode', true)),
       row('Media card', '', `<span class="val" id="mc-cur-style">${esc(curCard.label)}</span>${btn('mc-choose', UI.mcOpen ? 'Close' : 'Choose')}`, 'g-music'),
       `<div class="g-music g-mcopen" style="padding:0 14px 12px"><div class="anim-opts">${choiceChipsHtml(MEDIA_CARD_OPTS, curCard.id, 'data-media-card', '1')}</div></div>`,
@@ -186,23 +192,22 @@ function musicPage(): string {
       row('Artwork glow', '', sw('notch.compactGlow', true), 'g-music'),
       row('Sync with sound', '', sw('notch.eqSync', true), 'g-music'),
       row('Sound sensitivity', '', sl('notch.eqSensitivity', 50, 200, '%', 100), 'g-music')
-    ])}
-  `;
+    ])
+  );
 }
 
 function widgetsPage(): string {
-  return `
-    <div class="lb">Hover and weather</div>
-    ${pv('hover')}
-    ${card([
+  return pinnedPage(
+    `<div class="lb">Hover and weather</div>${pv('hover')}`,
+    card([
       row('Hover widgets', '', sw('widgets.enabled', true)),
       row('Left widget', '', pop('widgets.left', WIDGET_OPTS, 'cpu'), 'g-hov'),
       row('Right widget', '', pop('widgets.right', WIDGET_OPTS, 'ram'), 'g-hov'),
       row('Live weather', '', sw('weather.enabled', true)),
       row('Temperature unit', '', seg('weather.unit', [['C', '°C'], ['F', '°F']], 'C'), 'g-wx'),
       row('City', '', tx('weather.city', 'Auto-detect', 150), 'g-wx')
-    ])}
-  `;
+    ])
+  );
 }
 
 function notificationsPage(): string {
@@ -211,9 +216,9 @@ function notificationsPage(): string {
     row('Remind every', '', sl('wellness.' + every, min, max, ' min', every === 'waterEvery' ? 45 : every === 'eyeEvery' ? 20 : 60), 'g-well g-welledit g-' + on)
   ];
   const pvBtn = (key: string): string => `<button class="btn" type="button" data-pv-play="${key}">Preview</button>`;
-  return `
-    <div class="lb">Preview</div>
-    ${pv('notifStage')}
+  return pinnedPage(
+    `<div class="lb">Preview</div>${pv('notifStage')}`,
+    `
     <div class="lb">System Popups</div>
     ${card([
       row('Unlock animation', '', `${pvBtn('notif-unlock')}${sw('general.lockToast', true)}`),
@@ -235,7 +240,8 @@ function notificationsPage(): string {
       ...wellRow('Stretch', 'stretch', 'stretchEvery', 20, 120),
       row('Pause when away', '', sl('wellness.idleReset', 5, 60, ' min', 30), 'g-well g-welledit')
     ])}
-  `;
+  `
+  );
 }
 
 function soundsPage(): string {
@@ -383,9 +389,9 @@ function animationsPage(): string {
   const voiceId = getPath(S, 'animations.voice.id', 'orbit');
   const curVoice = VOICE_ANIM_OPTS.find((o) => o.id === voiceId) || VOICE_ANIM_OPTS[0];
 
-  return `
-    <div class="lb">Preview</div>
-    ${pv('animStage')}
+  return pinnedPage(
+    `<div class="lb">Preview</div>${pv('animStage')}`,
+    `
     ${card([
       row('Enable animations', '', sw('animations.enabled', true))
     ])}
@@ -419,7 +425,8 @@ function animationsPage(): string {
       row('Voice & thinking animation', '', `<span class="g-animvoice"><span class="val" id="anim-cur-voice">${esc(curVoice.label)}</span>${btn('voice-choose', UI.voiceOpen ? 'Close' : 'Choose')}</span>${sw('animations.voice.enabled', true)}`),
       `<div class="g-animvoice g-voiceopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="voice">${animCardsHtml(VOICE_ANIM_OPTS, curVoice.id, 'voice')}</div></div>`
     ], 'g-anims')}
-  `;
+  `
+  );
 }
 
 export function buildPages(): Record<string, string> {

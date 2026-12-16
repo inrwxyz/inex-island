@@ -11,7 +11,7 @@ import { isIslandHitHidden, syncIslandHidden } from '../src/js/core/views.js';
 import { ensureDefaults, esc, getPath, setPath } from '../src/js/settings/state.js';
 import { DEFAULTS, load as loadSharedSettings } from '../src/shared.js';
 import { shouldActivateVisualizer } from '../src/js/features/equalizer/index.js';
-import { resolveVoiceStyle, VOICE_STYLE_IDS } from '../src/js/features/animations/voice/index.js';
+import { computeVoiceBarHeight, resolveVoiceStyle, VOICE_STYLE_IDS } from '../src/js/features/animations/voice/index.js';
 
 describe('core bus, appState, and settings helpers', () => {
   beforeEach(() => {
@@ -123,6 +123,14 @@ describe('core bus, appState, and settings helpers', () => {
     expect(loadSharedSettings().animations.voice?.id).toBe('orbit');
     localStorage.setItem('inex.settings.v1', JSON.stringify({ animations: { voice: { enabled: true, id: 'vortex' } } }));
     expect(loadSharedSettings().animations.voice?.id).toBe('vortex');
+
+    // Silent mic (level=0) rests low, active voice (level=1) jumps responsively
+    const silent = computeVoiceBarHeight(0, 1.0, 1.0);
+    const loud = computeVoiceBarHeight(1.0, 1.0, 1.0);
+    expect(silent.activeAmp).toBe(0);
+    expect(silent.barH).toBeLessThanOrEqual(7);
+    expect(loud.activeAmp).toBe(1);
+    expect(loud.barH).toBeGreaterThanOrEqual(30);
   });
 
   it('polls compact system load only while hovered unless compact pill explicitly displays cpu/ram/cycle', () => {
