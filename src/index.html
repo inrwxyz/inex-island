@@ -60,9 +60,14 @@
               <span id="c-xfer-label" class="xfer-label">Sending</span>
               <span id="c-transfer-pct" class="xfer-pct">0%</span>
             </span>
-            <button id="c-transfer-cancel-btn" class="c-transfer-cancel-btn" title="Cancel Transfer">
-              <svg viewBox="0 0 24 24" width="8" height="8" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
+            <span class="c-xfer-actions">
+              <button id="c-transfer-pause-btn" class="c-transfer-pause-btn hidden" title="Pause transfer">
+                <svg viewBox="0 0 24 24" width="8" height="8" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+              </button>
+              <button id="c-transfer-cancel-btn" class="c-transfer-cancel-btn" title="Cancel Transfer">
+                <svg viewBox="0 0 24 24" width="8" height="8" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </span>
           </div>
 
           <!-- Short status popup: charger, low battery, unlock -->

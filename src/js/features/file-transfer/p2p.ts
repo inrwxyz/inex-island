@@ -1129,12 +1129,8 @@ export function renderPeersUI(): void {
   if (tileP2P && !dropActive) tileP2P.classList.toggle('active', count > 0);
   updateDropTile();
 
-  if (count > 0) {
-    badge?.classList.remove('hidden');
-    if (countSpan) countSpan.textContent = String(count);
-  } else {
-    badge?.classList.add('hidden');
-  }
+  badge?.classList.add('hidden');
+  if (countSpan) countSpan.textContent = String(count);
   updateCompactStateClasses();
 
   if (!listEl) return;

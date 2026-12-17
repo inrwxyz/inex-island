@@ -5,7 +5,8 @@ import { bus } from '../../../core/bus.js';
 import { reportIslandSize, ISLAND_WIN_W } from '../../../core/views.js';
 import {
   nextToken, isToken, registerCleanup, spawnFxNode, removeChannelNodes,
-  islandIsHidden, prefersReducedMotion, islandCenterMetrics, getNotchStyle
+  islandIsHidden, prefersReducedMotion, islandCenterMetrics, getNotchStyle,
+  buildIslandTracePath, createSvgEl
 } from '../engine.js';
 import type { AnimationModule } from '../registry.js';
 
@@ -36,7 +37,8 @@ function spawnRadarRings(): void {
   if (!island || islandIsHidden() || prefersReducedMotion()) return;
   const m = islandCenterMetrics();
   const isFloat = m.style === 'floating';
-  const padX = 5;
+  const isCurved = m.style === 'curved';
+  const padX = isCurved ? 6 : 5;
   const padY = 4;
   const rw = Math.round(m.width + padX * 2);
   const rh = Math.round(m.height + padY + (isFloat ? padY : 0));
@@ -44,25 +46,53 @@ function spawnRadarRings(): void {
   const ry = isFloat ? Math.max(1, Math.round(m.top - padY)) : 0;
 
   for (let i = 0; i < 2; i++) {
-    const r = spawnFxNode(`anim-radar-ring ${isFloat ? 'is-floating' : 'is-bezel'}`, '', {
-      left: `${rx}px`,
-      top: `${ry}px`,
-      width: `${rw}px`,
-      height: `${rh}px`
-    }, 'receive');
-    r.style.willChange = 'transform, opacity';
-    r.animate(
+    let node: HTMLElement;
+    if (isCurved) {
+      const geo = buildIslandTracePath(rw, rh, 'curved', Math.min(20, Math.round(rh * 0.45)));
+      const wrap = spawnFxNode('anim-radar-ring is-curved', '', {
+        left: `${rx - geo.padX}px`,
+        top: '0px',
+        width: `${geo.vbW}px`,
+        height: `${geo.vbH}px`
+      }, 'receive');
+      const svg = createSvgEl('svg', {
+        viewBox: `0 0 ${geo.vbW} ${geo.vbH}`,
+        width: String(geo.vbW),
+        height: String(geo.vbH)
+      });
+      svg.style.display = 'block';
+      svg.style.overflow = 'visible';
+      svg.appendChild(createSvgEl('path', {
+        d: geo.d,
+        fill: 'none',
+        stroke: '#64d2ff',
+        'stroke-width': '2',
+        'stroke-linecap': 'round',
+        'vector-effect': 'non-scaling-stroke'
+      }));
+      wrap.appendChild(svg);
+      node = wrap;
+    } else {
+      node = spawnFxNode(`anim-radar-ring ${isFloat ? 'is-floating' : 'is-bezel'}`, '', {
+        left: `${rx}px`,
+        top: `${ry}px`,
+        width: `${rw}px`,
+        height: `${rh}px`
+      }, 'receive');
+    }
+    node.style.willChange = 'transform, opacity';
+    node.animate(
       isFloat
         ? [
             { transform: 'scale(1, 1)', opacity: 0.8 },
             { transform: 'scale(1.22, 1.32)', opacity: 0 }
           ]
         : [
-            { transform: 'scale(1, 1)', opacity: 0.8 },
-            { transform: 'scale(1.24, 1.62)', opacity: 0 }
+            { transform: 'scale(1, 1)', opacity: isCurved ? 0.85 : 0.8 },
+            { transform: isCurved ? 'scale(1.18, 1.54)' : 'scale(1.24, 1.62)', opacity: 0 }
           ],
       { duration: 1180, delay: i * 330, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)', fill: 'both' }
-    ).onfinish = () => r.remove();
+    ).onfinish = () => node.remove();
   }
 }
 

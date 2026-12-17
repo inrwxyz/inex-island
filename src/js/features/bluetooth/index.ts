@@ -37,7 +37,7 @@ const DEV_SVG = (inner: string): string =>
   `<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 
 export const DEV_ICONS: Record<string, string> = {
-  headphones: DEV_SVG('<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>'),
+  headphones: DEV_SVG('<path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="12" width="4" height="7" rx="1.8"/><rect x="17.5" y="12" width="4" height="7" rx="1.8"/><path d="M19.5 19v.5a3 3 0 0 1-3 3H14"/><rect x="10.8" y="21.4" width="3.4" height="2.2" rx="1.1" fill="currentColor" stroke="none"/>'),
   speaker: DEV_SVG('<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/>'),
   mouse: DEV_SVG('<rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/>'),
   keyboard: DEV_SVG('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
@@ -48,14 +48,7 @@ export const DEV_ICONS: Record<string, string> = {
   bt: DEV_SVG('<polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>')
 };
 
-export const BUDS_SVG = `<svg viewBox="0 0 40 40" fill="none">
-  <defs><linearGradient id="budg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#aeb4be"/></linearGradient></defs>
-  <g fill="url(#budg)">
-    <rect x="13.4" y="14" width="4.8" height="21" rx="2.4"/><circle cx="12.5" cy="13" r="7.5"/>
-    <rect x="21.8" y="14" width="4.8" height="21" rx="2.4"/><circle cx="27.5" cy="13" r="7.5"/>
-  </g>
-  <circle cx="11.2" cy="13" r="2.1" fill="#7c828c" opacity="0.55"/><circle cx="28.8" cy="13" r="2.1" fill="#7c828c" opacity="0.55"/>
-</svg>`;
+export const BUDS_SVG = DEV_ICONS.headphones;
 export const BOLT_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2 5 13.4h5.6L9.8 22 19 10.2h-5.7z"/></svg>';
 export const LOW_BATT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><line x1="6" y1="10" x2="6" y2="14" stroke="#ff453a" stroke-width="2.5"/></svg>';
 export const BATT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><line x1="6" y1="11" x2="12" y2="11"/></svg>';
@@ -65,21 +58,12 @@ export const DECK_BT_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="curre
 export function syncDeckBtTileIcon(dev: BtDevice | null | undefined): void {
   const ico = document.querySelector<HTMLElement>('#deck-tile-bt .mx-ico');
   if (!ico) return;
-  let key = 'bt';
-  let html = DECK_BT_GLYPH;
-  if (dev && appState.btRadio) {
-    const kind = dev.kind || 'bt';
-    const isBuds = (kind === 'headphones' || kind === 'bt') && /airpod|buds|earbud|earphone|airdope|tws|pods|wf-/i.test(dev.name || '');
-    if (isBuds && typeof BUDS_SVG !== 'undefined') { key = 'buds'; html = BUDS_SVG.replace(/budg/g, 'budg-tile'); }
-    else if (kind !== 'bt' && DEV_ICONS[kind]) { key = kind; html = DEV_ICONS[kind]; }
+  if (ico.dataset.k !== 'bt') {
+    ico.dataset.k = 'bt';
+    ico.innerHTML = DECK_BT_GLYPH;
+    ico.classList.remove('has-dev');
   }
-  if (ico.dataset.k !== key) {
-    ico.dataset.k = key;
-    ico.innerHTML = html;
-    ico.classList.toggle('has-dev', key !== 'bt');
-  }
-  let pct: number | null = null;
-  if (key !== 'bt' && dev) pct = btBatteryFor(dev.name);
+  const pct = dev && appState.btRadio ? btBatteryFor(dev.name) : null;
   if (pct === null || pct === undefined || !(pct >= 0)) {
     ico.classList.remove('has-batt');
     ico.style.removeProperty('--p');
@@ -598,6 +582,7 @@ export function showDeviceHud(o: DeviceHudOptions): void {
   btHudPrompt = !!o.actions;
 
   island.classList.remove('biometric-active', 'hud-out', 'hud-back', 'bio-hud');
+  island.classList.toggle('hud-has-actions', !!o.actions);
   $('c-biometric-box')?.classList.add('hidden');
 
   ico.className = 'bt-hud-icon' + (o.plain ? ' plain' : '') + (o.accent ? ' ' + o.accent : '');
@@ -664,7 +649,7 @@ export function showDeviceHud(o: DeviceHudOptions): void {
     btHudStartT = setTimeout(() => {
       island?.classList.remove('hud-pre');
       island?.classList.add('bt-hud-active');
-    }, 110);
+    }, 90);
   }
 
   btHudTimer = setTimeout(() => hideDeviceHud(), o.ms || 3200);
@@ -680,7 +665,7 @@ export function hideDeviceHud(instant?: boolean): void {
   btHudPrompt = false;
   const finish = (): void => {
     hud.classList.add('hidden');
-    island?.classList.remove('bt-hud-active', 'hud-out', 'hud-back', 'hud-pre');
+    island?.classList.remove('bt-hud-active', 'hud-has-actions', 'hud-out', 'hud-back', 'hud-pre');
     hudRestoreSize();
     bus.emit('hud:closed');
   };
@@ -690,7 +675,7 @@ export function hideDeviceHud(instant?: boolean): void {
   }
   island.classList.add('hud-out');
   btHudBackT = setTimeout(() => {
-    island?.classList.remove('bt-hud-active', 'hud-out');
+    island?.classList.remove('bt-hud-active', 'hud-has-actions', 'hud-out');
     island?.classList.add('hud-back');
     hud.classList.add('hidden');
     btHudEndT = setTimeout(() => {
@@ -703,10 +688,11 @@ export function hideDeviceHud(instant?: boolean): void {
 
 export function showBtConnectHud(name: string | undefined, kind: string | undefined, battPct: number | null | undefined): void {
   invokeTauri('play_status_sound', { kind: 'bluetooth' }).catch(() => {});
-  const isBuds = kind === 'headphones' && /airpod|buds|earbud|earphone|airdope|tws|pods|wf-/i.test(name || '');
+  const isAudioName = /airpod|buds|earbud|earphone|airdope|tws|pods|wf-/i.test(name || '');
+  const resolvedKind = (kind && kind !== 'bt') ? kind : (isAudioName ? 'headphones' : 'bt');
   showDeviceHud({
-    iconHTML: isBuds ? BUDS_SVG : ((kind && DEV_ICONS[kind]) || DEV_ICONS.bt),
-    plain: !isBuds,
+    iconHTML: (resolvedKind && DEV_ICONS[resolvedKind]) || DEV_ICONS.bt,
+    plain: true,
     name: name || 'Device',
     tag: 'Connected',
     pct: battPct
@@ -714,6 +700,7 @@ export function showBtConnectHud(name: string | undefined, kind: string | undefi
 }
 
 let prevConnectedBtDevs: Set<string> | null = null;
+let btLateBattTimer: ReturnType<typeof setTimeout> | undefined;
 export async function checkNewBtConnections(seedOnly = false): Promise<void> {
   if (appState.btPresent === false || !appState.btRadio) {
     prevConnectedBtDevs = new Set();
@@ -730,6 +717,7 @@ export async function checkNewBtConnections(seedOnly = false): Promise<void> {
     const newly = connected.find((d) => !prevConnectedBtDevs!.has(d.name));
     prevConnectedBtDevs = new Set(connected.map((d) => d.name));
     if (newly) {
+      if (btLateBattTimer) { clearTimeout(btLateBattTimer); btLateBattTimer = undefined; }
       let pct = btBatteryFor(newly.name);
       if (pct == null) {
         try {
@@ -739,6 +727,19 @@ export async function checkNewBtConnections(seedOnly = false): Promise<void> {
         }
       }
       showBtConnectHud(newly.name, newly.kind, pct);
+      // HFP/GATT battery percentage on Windows can populate ~1-2s after ACL connect; fetch once if initially absent
+      if (pct == null) {
+        const target = newly;
+        btLateBattTimer = setTimeout(async () => {
+          btLateBattTimer = undefined;
+          try {
+            const late = await invokeTauri<number | null>('get_bt_battery', { name: target.name });
+            if (late != null && island?.classList.contains('bt-hud-active') && $('bt-hud-name')?.textContent === target.name) {
+              showBtConnectHud(target.name, target.kind, late);
+            }
+          } catch { /* ignore late lookup error */ }
+        }, 1600);
+      }
     }
   } catch (err) {
     console.warn('Error checking new BT connections:', err);

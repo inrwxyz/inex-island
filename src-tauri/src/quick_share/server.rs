@@ -23,10 +23,28 @@ use super::protos::nearby::{
 
 struct LastRxSession {
     remote_name: String,
-    file_names: Vec<String>,
-    timestamp: Instant,
+    files: Vec<(String, i64)>,
+    accepted_at: Instant,
 }
 static LAST_RX_SESSION: std::sync::Mutex<Option<LastRxSession>> = std::sync::Mutex::new(None);
+
+const RX_RECONNECT_WINDOW: Duration = Duration::from_secs(90);
+
+fn can_auto_resume_rx(
+    prev: &LastRxSession,
+    remote_name: &str,
+    meta_files: &[(String, i64, i64, String)],
+    has_resumed_part: bool,
+    now: Instant,
+) -> bool {
+    prev.remote_name == remote_name
+        && now.saturating_duration_since(prev.accepted_at) < RX_RECONNECT_WINDOW
+        && has_resumed_part
+        && !meta_files.is_empty()
+        && meta_files
+            .iter()
+            .all(|(name, size, _, _)| prev.files.iter().any(|(pn, ps)| pn == name && *ps == *size))
+}
 
 pub struct QuickShareServer {
     pub port: u16,
@@ -321,6 +339,15 @@ impl QuickShareServer {
                     super::events::emit(serde_json::json!({ "type": "offer_closed" }));
                     next_payload_id += 1;
                     if ok {
+                        if !meta_files.is_empty() {
+                            if let Ok(mut g) = LAST_RX_SESSION.lock() {
+                                *g = Some(LastRxSession {
+                                    remote_name: remote_name.clone(),
+                                    files: meta_files.iter().map(|m| (m.0.clone(), m.1)).collect(),
+                                    accepted_at: Instant::now(),
+                                });
+                            }
+                        }
                         send_response(
                             &mut socket,
                             &mut channel,
@@ -456,6 +483,9 @@ impl QuickShareServer {
 
             if v1.r#type == Some(v1_frame::FrameType::Disconnection as i32) {
                 println!("[Quick Share] Phone sent DISCONNECTION. Closing session.");
+                if awaiting_consent {
+                    cancelled = true;
+                }
                 break;
             }
 
@@ -560,27 +590,20 @@ impl QuickShareServer {
                                                 break 'main;
                                             }
 
-                                            // Reconnect check: if this is a reconnect from the same device (e.g. WiFi <-> Hotspot switch),
-                                            // auto-accept and resume immediately without prompting the user again!
+                                            // Reconnect check: only auto-resume when the peer matches a prior explicitly accepted
+                                            // session within 90s, is actually resuming an existing .part offset, and offers only
+                                            // previously accepted (name, size) files.
+                                            let now = Instant::now();
                                             let is_reconnect = if let Ok(g) = LAST_RX_SESSION.lock() {
-                                                if let Some(ref prev) = *g {
-                                                    prev.remote_name == remote_name
-                                                        && prev.timestamp.elapsed() < Duration::from_secs(90)
-                                                        && meta_files.iter().any(|(n, _, _, _)| prev.file_names.contains(n))
-                                                } else {
-                                                    false
-                                                }
+                                                g.as_ref().is_some_and(|prev| {
+                                                    can_auto_resume_rx(prev, &remote_name, &meta_files, !resumed_attachments.is_empty(), now)
+                                                })
                                             } else {
                                                 false
                                             };
 
                                             if is_reconnect {
                                                 println!("[Quick Share] Reconnection detected from \"{}\"! Auto-resuming transfer...", remote_name);
-                                                if let Ok(mut g) = LAST_RX_SESSION.lock() {
-                                                    if let Some(ref mut prev) = *g {
-                                                        prev.timestamp = Instant::now();
-                                                    }
-                                                }
                                                 next_payload_id += 1;
                                                 send_response(
                                                     &mut socket,
@@ -592,12 +615,9 @@ impl QuickShareServer {
                                                 println!("[Quick Share] Auto-accepted reconnected session. Receiving...");
                                                 super::events::emit(serde_json::json!({ "type": "rx_resumed", "device": remote_name }));
                                             } else {
+                                                // Never populate LAST_RX_SESSION before explicit user consent.
                                                 if let Ok(mut g) = LAST_RX_SESSION.lock() {
-                                                    *g = Some(LastRxSession {
-                                                        remote_name: remote_name.clone(),
-                                                        file_names: meta_files.iter().map(|m| m.0.clone()).collect(),
-                                                        timestamp: Instant::now(),
-                                                    });
+                                                    *g = None;
                                                 }
                                                 // Ask the user, like Quick Share does. Answer arrives on consent_rx.
                                                 consent_task = Some(spawn_consent_prompt(consent_tx.clone(), remote_name.clone(), channel.pin.clone(), offer));
@@ -1170,5 +1190,37 @@ mod tests {
         let d = f.v1.unwrap().disconnection.unwrap();
         assert_eq!(d.request_safe_to_disconnect, Some(true));
         assert_eq!(d.ack_safe_to_disconnect, Some(false));
+    }
+
+    #[test]
+    fn auto_resume_requires_active_part_exact_files_and_90s_window() {
+        let t0 = std::time::Instant::now();
+        let sess = super::LastRxSession {
+            remote_name: "Pixel 9".into(),
+            files: vec![("clip.mp4".into(), 10_000)],
+            accepted_at: t0,
+        };
+        let offer = vec![("clip.mp4".into(), 10_000, 1, String::new())];
+        assert!(super::can_auto_resume_rx(&sess, "Pixel 9", &offer, true, t0));
+        // Without a partial .part resume offset, auto-accept is refused
+        assert!(!super::can_auto_resume_rx(&sess, "Pixel 9", &offer, false, t0));
+        // Spoofed device name is refused
+        assert!(!super::can_auto_resume_rx(&sess, "Other", &offer, true, t0));
+        // Size mismatch or extra unapproved file is refused
+        let tampered_size = vec![("clip.mp4".into(), 999, 1, String::new())];
+        assert!(!super::can_auto_resume_rx(&sess, "Pixel 9", &tampered_size, true, t0));
+        let smuggled = vec![
+            ("clip.mp4".into(), 10_000, 1, String::new()),
+            ("payload.exe".into(), 500, 2, String::new()),
+        ];
+        assert!(!super::can_auto_resume_rx(&sess, "Pixel 9", &smuggled, true, t0));
+        // Expired >= 90s is refused
+        assert!(!super::can_auto_resume_rx(
+            &sess,
+            "Pixel 9",
+            &offer,
+            true,
+            t0 + std::time::Duration::from_secs(91),
+        ));
     }
 }

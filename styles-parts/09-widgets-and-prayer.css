@@ -404,16 +404,17 @@
 .pr-row.next .pr-n, .pr-row.next .pr-t { font-weight: 650; }
 .pr-badge { margin-right: 7px; padding: 1px 6px; border-radius: 6px; font-size: 8px; font-weight: 700; letter-spacing: .07em; color: var(--pr-calm); background: rgba(156,202,174,.14); }
 
-/* Adhan island alert: re-uses the timer-end card, calmer and slightly wider */
-.island.state-compact.alarm-active.alarm-prayer { width: 262px; box-shadow: 0 0 0 1px rgba(var(--notch-fg-rgb, 245, 245, 247), .12); }
+/* Adhan island alert: unified 192x31 compact HUD bar */
+.island.state-compact.alarm-active.alarm-prayer { width: 192px; height: 31px; box-shadow: 0 0 0 1px rgba(var(--notch-fg-rgb, 245, 245, 247), .12); }
+.island.has-curved-ears.state-compact.alarm-active.alarm-prayer { box-shadow: none; }
 .c-alarm-hud .pr-icon, .c-alarm-hud .pr-bars { display: none; }
 .c-alarm-hud.pr-alert .alarm-icon-wrap { background: rgba(var(--notch-fg-rgb, 245, 245, 247), .08); color: var(--notch-fg, #f5f5f7); }
 .c-alarm-hud.pr-alert .alarm-icon-wrap > svg:not(.pr-icon) { display: none; }
 .c-alarm-hud.pr-alert .alarm-icon-wrap > .pr-icon { display: block; filter: none; animation: none; }
 .c-alarm-hud.pr-alert .alarm-pulse { border-color: rgba(var(--notch-fg-rgb, 245, 245, 247), .32); animation-duration: 3.4s; }
 .c-alarm-hud.pr-alert .alarm-pulse.p2 { animation-delay: 1.9s; }
-.c-alarm-hud.pr-alert .pr-bars { display: flex; align-items: center; gap: 2px; height: 14px; flex: none; }
-.pr-bars i { display: block; width: 2px; height: 14px; border-radius: 1px; background: rgba(var(--notch-fg-rgb, 245, 245, 247), .6); background: var(--notch-fg-dim, rgba(var(--notch-fg-rgb, 245, 245, 247), .6)); transform-origin: 50% 50%; animation: prBar 1.5s ease-in-out infinite; }
+.c-alarm-hud.pr-alert .pr-bars { display: flex; align-items: center; gap: 1.5px; height: 11px; flex: none; }
+.pr-bars i { display: block; width: 2px; height: 11px; border-radius: 1px; background: rgba(var(--notch-fg-rgb, 245, 245, 247), .6); background: var(--notch-fg-dim, rgba(var(--notch-fg-rgb, 245, 245, 247), .6)); transform-origin: 50% 50%; animation: prBar 1.5s ease-in-out infinite; }
 .pr-bars i:nth-child(2) { animation-delay: .25s; }
 .pr-bars i:nth-child(3) { animation-delay: .5s; }
 .pr-bars i:nth-child(4) { animation-delay: .75s; }

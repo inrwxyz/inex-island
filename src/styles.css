@@ -18,12 +18,12 @@
   --on: 255, 255, 255;
   --line: rgba(255, 255, 255, 0.45);
   --radius: 13px;
-  --radius-menu: 15px;
+  --radius-menu: 18px;
   --accent-green: #22c55e;
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
   /* Real spring curves (WebView2 supports linear()); cubic-bezier fallback is declared first on each use. */
   --spring-menu: linear(0, 0.0192, 0.0677, 0.1347, 0.2119, 0.2934, 0.3749, 0.4535, 0.5272, 0.5949, 0.656, 0.7105, 0.7583, 0.7999, 0.8357, 0.8663, 0.8921, 0.9137, 0.9317, 0.9465, 0.9586, 0.9684, 0.9763, 0.9826, 0.9875, 0.9914, 0.9943, 0.9966, 0.9982, 0.9994, 1.0003, 1.0009, 1.0012, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);
-  --spring-pop: linear(0, 0.0283, 0.0995, 0.1964, 0.3057, 0.4179, 0.526, 0.6255, 0.7138, 0.7898, 0.8532, 0.9046, 0.945, 0.9757, 0.9981, 1.0136, 1.0235, 1.0291, 1.0313, 1.0312, 1.0295, 1.0267, 1.0234, 1.0199, 1.0164, 1.0131, 1.0102, 1.0076, 1.0055, 1.0037, 1.0022, 1.0012, 1.0003, 0.9998, 0.9994, 0.9991, 0.999, 0.999, 0.999, 0.9991, 1);
+  --spring-pop: linear(0, 0.032, 0.112, 0.218, 0.336, 0.456, 0.568, 0.668, 0.754, 0.826, 0.884, 0.930, 0.964, 0.988, 1.004, 1.013, 1.017, 1.018, 1.016, 1.013, 1.009, 1.006, 1.003, 1.001, 1.0005, 1);
   --ease-close: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: dark;
 }
@@ -88,7 +88,6 @@ body {
               background 0.25s ease,
               border-radius 0.4s var(--ease-close),
               top 0.28s var(--spring);   /* zoom is transitioned in the state rules below: the menu is always 1.10 and the pill follows the Notch UI scale, so a switch between them has to animate or the box jumps in size */
-  transition-timing-function: initial;
   backface-visibility: hidden;
   overflow: hidden;
   position: relative;
@@ -97,15 +96,23 @@ body {
 .island.has-curved-ears {
   overflow: visible;
 }
+/* Curved solid/glass notch needs no invisible 1px border pushing ear anchors inward across zoom scales */
+.island.has-curved-ears:not([data-mode="ghost"]):not([data-style="floating"]):not(.state-drop) {
+  border-width: 0;
+  padding: 0 1px 1px;
+  --ear-edge: 0px;
+}
+.island.has-curved-ears[data-menu="transparent"]:not(.state-compact) {
+  --ear-overlap: 0px;
+}
 .island.has-curved-ears > .view {
   overflow: hidden;
   border-radius: inherit;
 }
 
 /* ===== CURVED NOTCH: the ears are part of the island itself (::before = left ear, ::after = right ear) =====
-   No separate ear elements any more: they are the island's own pseudo-elements, so they are sized/moved by the very same
-   box and transitions, and they copy the island's own background ("inherit"), so notch + ears + menu are always ONE colour
-   (solid, translucent, media, popups...) with no seam. 16px concave flare, cut with a radial mask. */
+   Always visible across attached compact sizes, HUD popups and expanded menus when Curved is selected.
+   16px vector SVG masks with geometricPrecision prevent stair-step aliasing and top-tip clipping at non-100% scales. */
 .island.has-curved-ears::before,
 .island.has-curved-ears::after {
   --ear-size: 16px;
@@ -115,28 +122,48 @@ body {
   width: var(--ear-size);
   height: var(--ear-size);
   background: inherit;
+  backdrop-filter: inherit;
+  -webkit-backdrop-filter: inherit;
   pointer-events: none;
   z-index: 100;
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 0.28s var(--ease-close), opacity 0.2s ease;
 }
 .island.has-curved-ears::before {
   left: calc(-1 * var(--ear-edge, 1px) - var(--ear-size) + var(--ear-overlap, 0.5px));
-  -webkit-mask-image: radial-gradient(circle at 0 100%, transparent 15.5px, #000 16px);
-          mask-image: radial-gradient(circle at 0 100%, transparent 15.5px, #000 16px);
+  transform-origin: right top;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 V16 A16,16 0 0,0 0,0 Z' fill='%23000'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 V16 A16,16 0 0,0 0,0 Z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+          mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
 }
 .island.has-curved-ears::after {
   right: calc(-1 * var(--ear-edge, 1px) - var(--ear-size) + var(--ear-overlap, 0.5px));
-  -webkit-mask-image: radial-gradient(circle at 100% 100%, transparent 15.5px, #000 16px);
-          mask-image: radial-gradient(circle at 100% 100%, transparent 15.5px, #000 16px);
+  transform-origin: left top;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 A16,16 0 0,0 0,16 Z' fill='%23000'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 A16,16 0 0,0 0,16 Z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+          mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+}
+/* Voice / Lock / Welcome drops to a floating rounded squircle (top: 10px), so smoothly fold curved ears in sync */
+.island.has-curved-ears:is(.biometric-active, .hud-pre)::before,
+.island.has-curved-ears:is(.biometric-active, .hud-pre)::after {
+  opacity: 0;
+  transform: scaleX(0);
+  transition: transform 0.16s ease-in, opacity 0.12s ease-in;
+}
+/* Wait until floating Voice/Lock card finishes rising back to top: 0 before revealing curved ears */
+.island.has-curved-ears.bio-hud.hud-back::before,
+.island.has-curved-ears.bio-hud.hud-back::after {
+  transition: transform 0.22s 0.24s var(--ease-close), opacity 0.16s 0.24s ease;
 }
 /* The faint top highlight line stops at the island edge and made the ears look cut off: no highlight with ears */
 .island.has-curved-ears:not(.state-compact) { box-shadow: none; }
-/* no ears while hidden / intro / status pills / popups that open from the notch (plain pills), plus media & audio switcher */
-.island:is(.smart-hidden, .intro-pre, .biometric-active, .has-status, .state-status, [data-status-active="true"], .state-media, .state-sub.audio-view).has-curved-ears::before,
-.island:is(.smart-hidden, .intro-pre, .biometric-active, .has-status, .state-status, [data-status-active="true"], .state-media, .state-sub.audio-view).has-curved-ears::after,
-.island.state-compact:is(.bt-hud-active, .alarm-active, .transferring, .has-toast, .incoming-open, .hud-pre, .hud-back).has-curved-ears::before,
-.island.state-compact:is(.bt-hud-active, .alarm-active, .transferring, .has-toast, .incoming-open, .hud-pre, .hud-back).has-curved-ears::after {
-  display: none;
-}
 
 /* Growing = spring (tiny overshoot, Dynamic Island feel). Shrinking = smooth ease-out, no bounce. */
 .island.state-drop, .island.state-control, .island.state-control-deck, .island.state-tray,
@@ -216,22 +243,30 @@ body {
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out;
 }
 
-/* Ghost + Curved Notch: ONE continuous outline. ::before draws both curved ears (ring), ::after draws the notch sides + bottom;
-   the island's own border is hidden, and the side line is cut off above the ear (17px) so no line is left between notch and ears. */
-.island[data-mode="ghost"].state-compact.has-curved-ears { border-color: transparent; }
-.island[data-mode="ghost"].state-compact.has-curved-ears::before {
+/* Ghost + Curved Notch (idle transparent outline only): ONE continuous vector outline matching the 16px ear size.
+   When a solid HUD opens over Ghost mode, standard filled curved ears apply seamlessly. */
+.island[data-mode="ghost"].state-compact.has-curved-ears:not(.bt-hud-active):not(.alarm-active):not(.biometric-active):not(.wellness-hud-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.anim-radar-card-open):not(.hud-pre) { border-color: transparent; }
+.island[data-mode="ghost"].state-compact.has-curved-ears:not(.bt-hud-active):not(.alarm-active):not(.biometric-active):not(.wellness-hud-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.anim-radar-card-open):not(.hud-pre)::before {
   left: -17px; right: -17px; width: auto; height: 17px;
-  -webkit-mask-image: none; mask-image: none;
-  background-color: transparent;
-  background-image:
-    radial-gradient(circle at 0 100%, transparent 16px, var(--ghost-line) 16px, var(--ghost-line) 17px, transparent 17px),
-    radial-gradient(circle at 100% 100%, transparent 16px, var(--ghost-line) 16px, var(--ghost-line) 17px, transparent 17px);
-  background-size: 17px 17px, 17px 17px;
-  background-position: 0 0, 100% 0;
-  background-repeat: no-repeat;
+  transform-origin: center top;
+  background-color: var(--ghost-line);
+  background-image: none;
+  -webkit-mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M0.5,0.5 A16,16.5 0 0,1 16.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M16.5,0.5 A16,16.5 0 0,0 0.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E");
+          mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M0.5,0.5 A16,16.5 0 0,1 16.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M16.5,0.5 A16,16.5 0 0,0 0.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E");
+  -webkit-mask-size: 17px 17px, 17px 17px;
+          mask-size: 17px 17px, 17px 17px;
+  -webkit-mask-position: 0 0, 100% 0;
+          mask-position: 0 0, 100% 0;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
 }
-.island[data-mode="ghost"].state-compact.has-curved-ears::after {
+.island[data-mode="ghost"].state-compact.has-curved-ears:not(.bt-hud-active):not(.alarm-active):not(.biometric-active):not(.wellness-hud-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.anim-radar-card-open):not(.hud-pre)::after {
   left: -1px; right: -1px; top: 0; bottom: -1px; width: auto; height: auto;
+  transform-origin: center top;
   box-sizing: border-box;
   background: transparent;
   border: 1px solid var(--ghost-line);
@@ -254,7 +289,7 @@ body {
 
 /* Compact Sizes */
 .island.state-compact {
-  width: 156px;
+  width: 160px;
   height: 31px;
 }
 .island.state-compact.has-badges,
@@ -263,16 +298,6 @@ body {
 }
 .island.state-compact:hover:not(.no-hover-expand):not(.timer-live):not(.media-active):not(.transferring):not(.incoming-open):not(.anim-radar-card-open):not(.alarm-active):not(.biometric-active):not(.bio-hud):not(.bt-hud-active):not(.has-status):not(.state-status):not([data-status-active="true"]):not(.hud-back):not(.hud-out):not(.hud-pre) {
   width: 256px;
-}
-.island.state-compact.incoming-open {
-  width: 236px;
-}
-.island.state-compact.transferring {
-  width: 220px;
-}
-.island.state-compact.transferring.xfer-live { width: 220px; }
-.island.state-compact.has-toast {
-  width: 196px;
 }
 
 /* PRIORITY 1: During File Transfer, Toast OR Incoming File Alert -> Hide Clock, Media, Tray, Peers & Hover Widgets */
@@ -554,7 +579,7 @@ body {
   flex: none;
 }
 .inc-label {
-  max-width: 126px;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -613,6 +638,36 @@ body {
   border-radius: inherit;
 }
 #island .hidden.art-img { display: none; }
+
+/* Capsule pill tooltip replacing sharp rectangular native browser title popups inside the island */
+.inex-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 950;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--notch-bg, rgba(14, 14, 20, 0.96));
+  color: var(--notch-fg, #f5f5f7);
+  border: 1px solid rgba(var(--notch-fg-rgb, 245, 245, 247), 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-main);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate3d(var(--tip-x, 0px), calc(var(--tip-y, 0px) - 3px), 0) scale(0.94);
+  transition: opacity 0.14s ease, transform 0.18s var(--ease-close);
+}
+.inex-tip.visible {
+  opacity: 1;
+  transform: translate3d(var(--tip-x, 0px), var(--tip-y, 0px), 0) scale(1);
+}
 
 /* ==================== 2. DROP PROMPT ==================== */
 .drop-prompt {
@@ -2040,14 +2095,14 @@ body {
 }
 @keyframes hudOut { to { opacity: 0; transform: scale(0.96); } }
 
-/* ---------- Face ID / Touch ID ---------- */
-/* NOTE: Face ID / Touch ID keeps its ORIGINAL look and timing (92px square, 33px radius, original spring). */
+/* ---------- Biometric / Voice HUD ---------- */
+/* Floating rounded squircle at top: 10px across all notch styles (curved ears fold away cleanly during morph). */
 .island.state-compact.biometric-active {
   width: 92px; height: 92px; border-radius: 33px; top: 10px;
   background: var(--notch-bg); color: var(--notch-fg); border-color: transparent;
   box-shadow: none;
-  transition: width 0.6s cubic-bezier(0.34, 1.5, 0.64, 1), height 0.6s cubic-bezier(0.34, 1.5, 0.64, 1),
-              top 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.48s cubic-bezier(0.22, 1.12, 0.36, 1), height 0.5s cubic-bezier(0.22, 1.12, 0.36, 1),
+              top 0.42s var(--ease-close), border-radius 0.44s var(--ease-close);
 }
 .island.state-compact.biometric-active .compact-bar { height: 100%; padding: 0; justify-content: center; }
 .island.state-compact.biometric-active :is(.c-left, .c-center, .c-right, .c-bt-hud) { display: none; }
@@ -2128,33 +2183,38 @@ body {
 @keyframes bioWave { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 .bio-obj-svg .bio-slash { stroke: #ff453a; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bioDraw 0.35s 0.5s ease-out forwards; }
 
-/* ---------- Device HUD (Bluetooth connect / charger) ---------- */
+/* Unified compact HUD bar (Bluetooth / Battery / Clipboard / Timer / Prompt Actions -> 192x31) */
 .island.state-compact.bt-hud-active {
-  width: 220px; height: 37px; border-radius: 19px; top: 7px;
+  width: 192px; height: 31px; border-radius: 18px; top: 7px;
   background: var(--notch-bg); color: var(--notch-fg); border-color: transparent;
   box-shadow: none;
-  transition: width 0.65s var(--spring-pop), height 0.6s var(--spring-pop),
-              top 0.45s var(--ease-close), border-radius 0.5s var(--ease-close);
+  transition: width 0.55s var(--spring-pop), height 0.48s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.44s var(--ease-close);
 }
-.island.state-compact.bt-hud-active .compact-bar { padding: 0 12px 0 9px; justify-content: space-between; height: 100%; }
+.island.state-compact.bt-hud-active.hud-has-actions {
+  width: 192px; height: 31px;
+}
+.island.state-compact.bt-hud-active .compact-bar { padding: 0 10px 0 8px; justify-content: space-between; height: 100%; }
+.island.state-compact.bt-hud-active.hud-has-actions .compact-bar { padding: 0 7px; }
 .island.state-compact.bt-hud-active :is(.c-left, .c-center, .c-right, .c-biometric-hud) { display: none; }
 .island.state-compact.bt-hud-active .c-bt-hud { display: flex; }
 
-.c-bt-hud { display: none; align-items: center; gap: 7px; width: 100%; height: 100%; }
+.c-bt-hud { display: none; align-items: center; gap: 6px; width: 100%; height: 100%; min-width: 0; }
 /* content arrives in a stagger after the pill has opened: icon -> text -> battery */
-.c-bt-hud > * { animation: btIn 0.45s var(--ease-close) both; }
-.c-bt-hud > .bt-hud-icon { animation-delay: 0.14s; }
-.c-bt-hud > .bt-hud-text { animation-delay: 0.2s; }
-.c-bt-hud > .bt-hud-batt-box { animation-delay: 0.26s; }
+.c-bt-hud > * { animation: btIn 0.42s var(--ease-close) both; }
+.c-bt-hud > .bt-hud-icon { animation-delay: 0.12s; }
+.c-bt-hud > .bt-hud-text { animation-delay: 0.18s; }
+.c-bt-hud > .bt-hud-batt-box,
+.c-bt-hud > .bt-hud-actions { animation-delay: 0.22s; }
 @keyframes btIn { 0% { opacity: 0; transform: scale(0.92) translateY(2px); } 100% { opacity: 1; transform: none; } }
 
-.bt-hud-icon { width: 23px; height: 23px; flex: none; display: flex; align-items: center; justify-content: center; perspective: 140px; color: var(--notch-fg, #fff); border-radius: 50%; }
-.bt-hud-icon svg { width: 20px; height: 20px; overflow: visible; transform-style: preserve-3d; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
-  animation: budsSpin 0.7s 0.16s var(--ease-close) both; }
+.bt-hud-icon { width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; perspective: 140px; color: var(--notch-fg, #fff); border-radius: 50%; }
+.bt-hud-icon svg { width: 16px; height: 16px; overflow: visible; transform-style: preserve-3d; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+  animation: budsSpin 0.65s 0.14s var(--ease-close) both; }
 .bt-hud-icon.plain { background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.12); }
-.bt-hud-icon.plain svg { width: 12px; height: 12px; }
+.bt-hud-icon.plain svg { width: 11px; height: 11px; }
 .bt-hud-icon.green { background: rgba(48, 209, 88, 0.16); color: #30d158; }
-.bt-hud-icon.green svg { filter: drop-shadow(0 0 6px rgba(48, 209, 88, 0.7)); animation: budsSpin 0.7s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both, boltPulse 0.9s 0.8s ease-in-out infinite alternate; }
+.bt-hud-icon.green svg { filter: drop-shadow(0 0 6px rgba(48, 209, 88, 0.7)); animation: budsSpin 0.65s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both, boltPulse 0.9s 0.8s ease-in-out infinite alternate; }
 .bt-hud-icon.amber { background: rgba(255, 159, 10, 0.18); color: #ff9f0a; }
 .bt-hud-icon.amber svg { filter: drop-shadow(0 0 6px rgba(255, 159, 10, 0.7)); }
 .bt-hud-icon.red { background: rgba(255, 69, 58, 0.18); color: #ff453a; }
@@ -2162,13 +2222,13 @@ body {
 @keyframes lowBattPulse { 0% { transform: scale(0.96); opacity: 0.85; } 100% { transform: scale(1.1); opacity: 1; } }
 @keyframes budsSpin { 0% { transform: rotateY(-90deg) scale(0.7); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotateY(0) scale(1); opacity: 1; } }
 
-.bt-hud-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.2; }
-.bt-hud-name { font-size: 10.5px; font-weight: 600; color: var(--notch-fg, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.015em; }
-.bt-hud-tag { font-size: 8.5px; font-weight: 500; color: var(--notch-fg-dim, rgba(255, 255, 255, 0.55)); letter-spacing: -0.005em; }
+.bt-hud-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.15; }
+.bt-hud-name { font-size: 10px; font-weight: 600; color: var(--notch-fg, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.015em; }
+.bt-hud-tag { font-size: 8px; font-weight: 500; color: var(--notch-fg-dim, rgba(255, 255, 255, 0.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.005em; }
 
-.bt-hud-batt-box { display: flex; align-items: center; gap: 5px; flex: none; }
-.bt-hud-batt-pct { font-size: 10.5px; font-weight: 600; color: var(--notch-fg, #fff); font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
-.bt-ring { flex: none; overflow: visible; width: 17px; height: 17px; }
+.bt-hud-batt-box { display: flex; align-items: center; gap: 4px; flex: none; }
+.bt-hud-batt-pct { font-size: 9.5px; font-weight: 600; color: var(--notch-fg, #fff); font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+.bt-ring { flex: none; overflow: visible; width: 15px; height: 15px; }
 .bt-ring-bg { fill: none; stroke: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.16); stroke-width: 3; }
 .bt-ring-fg { fill: none; stroke: #30d158; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 66; stroke-dashoffset: 66;
   transition: stroke-dashoffset 1s 0.3s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s; }
@@ -2178,52 +2238,57 @@ body {
 /* ---------- Charger toast (kept for the unplug / low-battery toasts) ---------- */
 @keyframes boltPulse { 0% { transform: scale(0.95); opacity: 0.8; } 100% { transform: scale(1.15); opacity: 1; } }
 
-/* ---------- Bezel (attached) notch: HUDs stay glued to the top edge and grow downward ---------- */
+/* ---------- Bezel / Curved notch: compact HUDs stay glued at top: 0 with their curved ears ---------- */
 .island:not([data-style="floating"]).state-compact.bt-hud-active {
   top: 0;
-  height: 40px;
-  border-radius: 0 0 var(--radius) var(--radius);   /* exactly the collapsed notch's corners (Settings > Corner Roundness) */
+  height: 31px;
+  border-radius: 0 0 var(--radius) var(--radius);
   box-shadow: none;
 }
-.island:not([data-style="floating"]).state-compact:is(.bt-hud-active, .alarm-active) .compact-bar { padding: 0 13px 0 10px; }
-
-/* ---------- Face ID / Touch ID: original enter/exit animation (scoped, so it is not affected by the Bluetooth HUD tuning) ---------- */
-.island.bio-hud.hud-pre :is(.c-left, .c-center, .c-right) {
-  opacity: 0; transform: scale(0.86); filter: blur(5px);
-  transition: opacity 0.12s ease-in, transform 0.12s ease-in, filter 0.12s ease-in;
+.island:not([data-style="floating"]).state-compact.bt-hud-active.hud-has-actions {
+  height: 31px;
 }
-.island.bio-hud.hud-back :is(.c-left, .c-center, .c-right) { animation: hudBackBio 0.45s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes hudBackBio { from { opacity: 0; transform: scale(0.85); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.island:not([data-style="floating"]).state-compact.alarm-active .compact-bar { padding: 0 8px 0 7px; }
+
+/* ---------- Biometric / Voice card exit transition (aligned cleanly with open timing) ---------- */
+.island.bio-hud.hud-pre :is(.c-left, .c-center, .c-right) {
+  opacity: 0; transform: scale(0.88);
+  transition: opacity 0.09s ease-in, transform 0.09s ease-in;
+}
+.island.bio-hud.hud-back :is(.c-left, .c-center, .c-right) { animation: hudBackBio 0.42s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hudBackBio { from { opacity: 0; transform: scale(0.88); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .island.bio-hud.hud-back {
-  transition: width 0.5s cubic-bezier(0.32, 0.72, 0, 1), height 0.5s cubic-bezier(0.32, 0.72, 0, 1),
-              top 0.45s cubic-bezier(0.32, 0.72, 0, 1), border-radius 0.45s cubic-bezier(0.32, 0.72, 0, 1),
+  transition: width 0.46s var(--ease-close), height 0.46s var(--ease-close),
+              top 0.42s var(--ease-close), border-radius 0.42s var(--ease-close),
               background 0.25s ease, box-shadow 0.3s ease;
 }
-.island.bio-hud.hud-out .c-biometric-hud { animation: hudOutBio 0.16s ease-in forwards; }
-@keyframes hudOutBio { to { opacity: 0; transform: scale(0.88); filter: blur(5px); } }
+.island.bio-hud.hud-out .c-biometric-hud { animation: hudOutBio 0.15s ease-in forwards; }
+@keyframes hudOutBio { to { opacity: 0; transform: scale(0.88); filter: blur(4px); } }
 
-/* ==================== TIMER-END CARD (Dynamic Island style) ==================== */
-/* flow (same as the device HUD): old content blurs away (hud-pre) -> island springs open -> content arrives in a stagger -> Stop / auto close -> hud-out -> hud-back */
+/* ==================== TIMER-END CARD (Unified 192x31 Media size + Curved ears preserved) ==================== */
+/* flow: old content fades (hud-pre) -> island springs open -> content arrives in a stagger -> Stop / auto close -> hud-out -> hud-back */
 .island.state-compact.alarm-active {
-  /* identical size, corners and spring to the Bluetooth / charger HUD (.bt-hud-active) */
-  width: 220px;
-  height: 37px;
-  border-radius: 19px;
+  width: 192px;
+  height: 31px;
+  border-radius: 18px;
   top: 7px;
   background: var(--notch-bg);
   color: var(--notch-fg);
   border-color: transparent;
-  box-shadow: 0 0 0 1px rgba(255, 159, 10, 0.4);   /* amber border only, no glow */
-  transition: width 0.65s var(--spring-pop), height 0.6s var(--spring-pop),
-              top 0.45s var(--ease-close), border-radius 0.5s var(--ease-close);
+  box-shadow: 0 0 0 1px rgba(255, 159, 10, 0.4);   /* amber border on floating only; disabled on curved ears below */
+  transition: width 0.58s var(--spring-pop), height 0.52s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.46s var(--ease-close);
 }
 .island:not([data-style="floating"]).state-compact.alarm-active {
   top: 0;
-  height: 40px;
-  border-radius: 0 0 var(--radius) var(--radius);   /* follows Settings > Corner Roundness, like the Bluetooth HUD */
+  height: 31px;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.island.has-curved-ears.state-compact.alarm-active {
+  box-shadow: none;
 }
 .island.state-compact.alarm-active .compact-bar {
-  padding: 0 10px 0 9px;
+  padding: 0 8px 0 7px;
   justify-content: space-between;
   height: 100%;
 }
@@ -2235,7 +2300,7 @@ body {
 .c-alarm-hud {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   width: 100%;
   height: 100%;
   cursor: pointer;
@@ -2249,8 +2314,8 @@ body {
 .c-alarm-hud > .alarm-stop-btn { animation-delay: 0.24s; }
 .alarm-icon-wrap {
   position: relative;
-  width: 23px;
-  height: 23px;
+  width: 20px;
+  height: 20px;
   flex: none;
   border-radius: 50%;
   background: #ff9f0a;
@@ -2259,8 +2324,8 @@ body {
   place-items: center;
 }
 .alarm-icon-wrap svg {
-  width: 13px;
-  height: 13px;
+  width: 11px;
+  height: 11px;
   transform-origin: 50% 60%;
   animation: alarmWiggle 1.3s 0.5s ease-in-out infinite;
 }
@@ -2281,10 +2346,10 @@ body {
   34% { transform: rotate(-9deg); }
   46% { transform: rotate(6deg); }
 }
-.alarm-text-wrap { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.2; }
-.alarm-title { font-size: 10.5px; font-weight: 600; color: var(--notch-fg, #fff); letter-spacing: -0.02em; }
+.alarm-text-wrap { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.alarm-title { font-size: 9.5px; font-weight: 600; color: var(--notch-fg, #fff); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alarm-sub {
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 500;
   color: var(--notch-fg-dim, rgba(255, 255, 255, 0.55));
   white-space: nowrap;
@@ -2294,12 +2359,12 @@ body {
 .alarm-stop-btn {
   flex: none;
   height: 20px;
-  padding: 0 10px;
+  padding: 0 7px;
   border: 0;
   border-radius: 10px;
   background: #ff9f0a;
   color: #000;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.16s ease, transform 0.16s ease;
@@ -2330,7 +2395,7 @@ body {
 .island.state-compact.timer-chip-on .c-timer-chip { display: inline-flex; }
 .island.state-compact:is(.bt-hud-active, .biometric-active, .alarm-active, .transferring, .has-toast) .c-timer-chip { display: none; }
 .island.state-compact.transferring.timer-chip-on { width: 252px; }
-.island.state-compact.has-toast.timer-chip-on { width: 246px; }
+.island.state-compact.has-toast.timer-chip-on { width: 236px; }
 
 /* ==================== FILE TRANSFER (Quick Transfer style: blue disc with ripples, progress ring, direction arrow) ==================== */
 .c-xfer { gap: 8px; font-family: "SF Pro Display", "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -2374,10 +2439,10 @@ body {
 .bt-hud-batt-box.as-batt .bt-batt { display: flex; }
 .bt-batt-body {
   position: relative;
-  width: 25px;
-  height: 12.5px;
+  width: 22px;
+  height: 11px;
   padding: 1.2px;
-  border-radius: 4.2px;
+  border-radius: 3.8px;
   border: 1.3px solid rgba(var(--notch-fg-rgb, 245, 245, 247), 0.4);
   overflow: hidden;
 }
@@ -2411,8 +2476,8 @@ body {
 @keyframes battLowBlink { from { opacity: 1; } to { opacity: 0.45; } }
 
 /* timer running on an otherwise idle pill: the pill grows a little (spring) to hold icon + countdown */
-.island.state-compact.timer-live:not(.media-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.alarm-active) { width: 176px; }
-.island.state-compact.timer-live:not(.media-active):not(.transferring):not(.has-toast) {
+.island.state-compact.timer-live:not(.media-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.alarm-active):not(.biometric-active):not(.bio-hud):not(.bt-hud-active):not(.wellness-hud-active):not(.anim-radar-card-open) { width: 176px; }
+.island.state-compact.timer-live:not(.media-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.alarm-active):not(.biometric-active):not(.bio-hud):not(.bt-hud-active):not(.wellness-hud-active):not(.anim-radar-card-open) {
   transition: width 0.62s var(--spring-pop), height 0.5s var(--spring-pop), border-radius 0.45s var(--ease-close), opacity 0.22s ease, border-color 0.22s ease, background 0.25s ease, top 0.4s var(--ease-close);
 }
 /* copy HUD: the tick draws itself */
@@ -2670,37 +2735,74 @@ body {
 
 
 
-/* ==================== EVERY STATUS POPUP (transfer, toast, prompt, incoming file): exactly the Bluetooth HUD size ==================== */
-/* same width / height / corners / spring as .bt-hud-active; attached notch follows Settings > Corner Roundness */
-.island.state-compact:is(.transferring, .has-toast, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
-  width: 220px; height: 37px; border-radius: 19px; top: 7px;
+/* ==================== COMPACT TOASTS (Media size 192x31) VS ROOMY FILE TRANSFER / INCOMING OFFER (220-224x36) ==================== */
+.island.state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) {
+  width: 192px; height: 31px; border-radius: 18px; top: 7px;
   background: var(--notch-bg); color: var(--notch-fg); border-color: transparent;
   box-shadow: none;
-  transition: width 0.65s var(--spring-pop), height 0.6s var(--spring-pop),
-              top 0.45s var(--ease-close), border-radius 0.5s var(--ease-close);
+  transition: width 0.55s var(--spring-pop), height 0.48s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.44s var(--ease-close);
 }
-.island:not([data-style="floating"]).state-compact:is(.transferring, .has-toast, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
-  top: 0; height: 40px;
+.island:not([data-style="floating"]).state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) {
+  top: 0; height: 31px;
   border-radius: 0 0 var(--radius) var(--radius);
   box-shadow: none;
 }
-.island.state-compact:is(.transferring, .has-toast, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) .compact-bar {
-  padding: 0 12px 0 9px; height: 100%; justify-content: center;
+.island.state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) .compact-bar {
+  padding: 0 10px; height: 100%; justify-content: center;
 }
-.island.state-compact.transferring.xfer-live .compact-bar { padding: 0 12px 0 9px; height: 100%; justify-content: center; }
-.island.state-compact.transferring.xfer-live #c-center-trigger { flex: 1 1 auto; min-width: 0; }
-.island.state-compact.transferring.xfer-live #c-transfer-anim { width: 100%; min-width: 0; }
-.xfer-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.xfer-pct { white-space: nowrap; }
+.island.state-compact.has-toast .c-toast {
+  max-width: 100%; min-width: 0; gap: 5px; font-size: 10.5px;
+}
+.island.state-compact.has-toast #c-toast-text {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
-/* cancel: soft grey circle, turns red on hover */
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn {
-  width: 20px; height: 20px; margin-left: auto;
-  background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.14); color: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.85);
+.island.state-compact:is(.transferring, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
+  width: 192px; height: 31px; border-radius: 18px; top: 7px;
+  background: var(--notch-bg); color: var(--notch-fg); border-color: transparent;
+  box-shadow: none;
+  transition: width 0.58s var(--spring-pop), height 0.52s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.46s var(--ease-close);
 }
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn svg { width: 9px; height: 9px; }
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn:hover { background: rgba(255, 69, 58, 0.9); color: #fff; transform: none; }
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn:active { transform: scale(0.92); }
+.island.state-compact.incoming-open:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
+  width: 192px;
+}
+.island:not([data-style="floating"]).state-compact:is(.transferring, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
+  top: 0; height: 31px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: none;
+}
+.island.state-compact:is(.transferring, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) .compact-bar {
+  padding: 0 8px 0 6px; height: 100%; justify-content: center;
+}
+.island.state-compact.transferring.xfer-live .compact-bar { padding: 0 7px 0 6px; height: 100%; justify-content: center; }
+.island.state-compact.transferring.xfer-live #c-center-trigger { flex: 1 1 auto; min-width: 0; }
+.island.state-compact.transferring.xfer-live #c-transfer-anim { width: 100%; min-width: 0; gap: 5px; }
+.island.state-compact.transferring .xfer-ring { width: 18px; height: 18px; }
+.island.state-compact.transferring .xfer-ring-wrap { width: 18px; height: 18px; }
+.island.state-compact.transferring .xfer-label { font-size: 9.5px; line-height: 1.1; }
+.island.state-compact.transferring .xfer-pct { font-size: 8.5px; line-height: 1.1; }
+.xfer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.xfer-pct { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.c-xfer-actions { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-left: auto; }
+#island .c-transfer-pause-btn.hidden { display: none; }
+
+/* pause + cancel: compact soft grey circles inside unified 192x31 transfer pill */
+.island.state-compact.transferring .c-transfer-pause-btn,
+.island.state-compact.transferring .c-transfer-cancel-btn {
+  width: 18px; height: 18px; margin-left: 0; border-radius: 50%; border: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+  background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.14); color: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.85);
+  transition: background 0.15s ease, transform 0.15s ease, color 0.15s ease;
+}
+.island.state-compact.transferring .c-transfer-pause-btn svg,
+.island.state-compact.transferring .c-transfer-cancel-btn svg { width: 8px; height: 8px; }
+.island.state-compact.transferring .c-transfer-pause-btn:hover { background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.28); color: var(--notch-fg, #fff); transform: none; }
+.island.state-compact.transferring .c-transfer-pause-btn.is-paused { background: rgba(255, 159, 10, 0.26); color: #ff9f0a; }
+.island.state-compact.transferring .c-transfer-pause-btn:active,
+.island.state-compact.transferring .c-transfer-cancel-btn:active { transform: scale(0.92); }
+.island.state-compact.transferring .c-transfer-cancel-btn:hover { background: rgba(255, 69, 58, 0.9); color: #fff; transform: none; }
 
 /* clipboard: tile for copied videos (no frame preview) */
 
@@ -2790,12 +2892,18 @@ body {
   border-top-width: 0;
   box-shadow: none;
 }
+.island.has-curved-ears.state-control-deck:not([data-style="floating"]) {
+  border-width: 0;
+  padding: 0 1px 1px;
+  --ear-edge: 0px;
+}
 /* Transparent glass */
 .island[data-menu="transparent"].state-control-deck {
   background: rgba(6, 6, 9, 0.40);
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   color: #f5f5f7;
+  --ear-overlap: 0px;
 }
 /* Solid colour (Light / Dark via --menu-bg / --menu-fg; no desktop blur overhead) */
 .island[data-menu="color"].state-control-deck {
@@ -4041,16 +4149,17 @@ body {
 .pr-row.next .pr-n, .pr-row.next .pr-t { font-weight: 650; }
 .pr-badge { margin-right: 7px; padding: 1px 6px; border-radius: 6px; font-size: 8px; font-weight: 700; letter-spacing: .07em; color: var(--pr-calm); background: rgba(156,202,174,.14); }
 
-/* Adhan island alert: re-uses the timer-end card, calmer and slightly wider */
-.island.state-compact.alarm-active.alarm-prayer { width: 262px; box-shadow: 0 0 0 1px rgba(var(--notch-fg-rgb, 245, 245, 247), .12); }
+/* Adhan island alert: unified 192x31 compact HUD bar */
+.island.state-compact.alarm-active.alarm-prayer { width: 192px; height: 31px; box-shadow: 0 0 0 1px rgba(var(--notch-fg-rgb, 245, 245, 247), .12); }
+.island.has-curved-ears.state-compact.alarm-active.alarm-prayer { box-shadow: none; }
 .c-alarm-hud .pr-icon, .c-alarm-hud .pr-bars { display: none; }
 .c-alarm-hud.pr-alert .alarm-icon-wrap { background: rgba(var(--notch-fg-rgb, 245, 245, 247), .08); color: var(--notch-fg, #f5f5f7); }
 .c-alarm-hud.pr-alert .alarm-icon-wrap > svg:not(.pr-icon) { display: none; }
 .c-alarm-hud.pr-alert .alarm-icon-wrap > .pr-icon { display: block; filter: none; animation: none; }
 .c-alarm-hud.pr-alert .alarm-pulse { border-color: rgba(var(--notch-fg-rgb, 245, 245, 247), .32); animation-duration: 3.4s; }
 .c-alarm-hud.pr-alert .alarm-pulse.p2 { animation-delay: 1.9s; }
-.c-alarm-hud.pr-alert .pr-bars { display: flex; align-items: center; gap: 2px; height: 14px; flex: none; }
-.pr-bars i { display: block; width: 2px; height: 14px; border-radius: 1px; background: rgba(var(--notch-fg-rgb, 245, 245, 247), .6); background: var(--notch-fg-dim, rgba(var(--notch-fg-rgb, 245, 245, 247), .6)); transform-origin: 50% 50%; animation: prBar 1.5s ease-in-out infinite; }
+.c-alarm-hud.pr-alert .pr-bars { display: flex; align-items: center; gap: 1.5px; height: 11px; flex: none; }
+.pr-bars i { display: block; width: 2px; height: 11px; border-radius: 1px; background: rgba(var(--notch-fg-rgb, 245, 245, 247), .6); background: var(--notch-fg-dim, rgba(var(--notch-fg-rgb, 245, 245, 247), .6)); transform-origin: 50% 50%; animation: prBar 1.5s ease-in-out infinite; }
 .pr-bars i:nth-child(2) { animation-delay: .25s; }
 .pr-bars i:nth-child(3) { animation-delay: .5s; }
 .pr-bars i:nth-child(4) { animation-delay: .75s; }
@@ -4330,10 +4439,6 @@ body {
 .island.state-compact.anim-radar-card-open :is(.c-left, .c-center, .c-right, .c-bt-hud, .c-biometric-hud, .c-alarm-hud, .c-timer-chip) {
   display: none;
 }
-.island.state-compact.anim-radar-card-open.has-curved-ears::before,
-.island.state-compact.anim-radar-card-open.has-curved-ears::after {
-  display: none;
-}
 .anim-radar-card {
   display: flex;
   flex-direction: column;
@@ -4464,6 +4569,11 @@ body {
   border-radius: 0 0 18px 18px;
   transform-origin: 50% 0%;
 }
+.anim-radar-ring.is-curved {
+  border: 0;
+  overflow: visible;
+  transform-origin: 50% 0%;
+}
 .anim-radar-ring.is-floating {
   border-radius: 999px;
   transform-origin: 50% 18%;
@@ -4585,16 +4695,16 @@ body {
   z-index: 120;
 }
 .anim-trace-track {
-  stroke: rgba(255, 255, 255, 0.12);
-  stroke-width: 2;
+  stroke: rgba(255, 255, 255, 0.10);
+  stroke-width: 1.5;
 }
 .anim-trace-fg {
-  stroke-width: 2.5;
+  stroke-width: 2.0;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.14s linear;
 }
 .anim-trace-pulse {
-  stroke-width: 2.8;
+  stroke-width: 2.2;
   stroke-linecap: round;
   opacity: 0.72;
   animation: animTraceSweep 1.35s linear infinite;
@@ -4623,7 +4733,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: nxVoicePop 0.5s cubic-bezier(0.34, 1.7, 0.64, 1) both;
+  animation: nxVoicePop 0.42s cubic-bezier(0.22, 1.16, 0.36, 1) both;
 }
 
 .nx-voice-rotor {

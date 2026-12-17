@@ -28,6 +28,7 @@ import { syncEq } from '../features/equalizer/index.js';
 import { refreshMedia } from '../features/media/index.js';
 import { showToast } from '../features/toasts-locker/index.js';
 import { renderCenter } from '../features/file-transfer/index.js';
+import { initCapsuleTooltips } from './tooltip.js';
 
 type ZoomStyle = CSSStyleDeclaration & { zoom: string };
 
@@ -304,27 +305,8 @@ export function checkAutoUpdate(): void {
 
 export function pixelSnap(): void {
   if (!island) return;
-  const snap = (): void => {
-    if (!island) return;
-    if (typeof appState !== 'undefined' && appState.currentView !== 'view-compact') {
-      island.style.left = '0px';
-      return;
-    }
-    const dpr = window.devicePixelRatio || 1;
-    const zoom = parseFloat((island.style as ZoomStyle).zoom) || 1;
-    island.style.left = '0px';
-    const r = island.getBoundingClientRect();
-    const d = Math.round(r.left * dpr) / dpr - r.left;
-    if (Math.abs(d) > 0.001) island.style.left = `${d / zoom}px`;
-  };
-  let snapT: ReturnType<typeof setTimeout> | undefined;
-  const snapLater = (): void => {
-    clearTimeout(snapT);
-    snapT = setTimeout(snap, 550);
-  };
-  if (typeof window.ResizeObserver === 'function') new window.ResizeObserver(snapLater).observe(island);
-  window.addEventListener('resize', snap);
-  snap();
+  // Rely on even flex-centered widths instead of delayed post-transition left offsets that twitch 550ms later
+  island.style.left = '0px';
 }
 
 export function initStartup(): void {
@@ -359,5 +341,6 @@ export function initStartup(): void {
   syncWeatherTimer();
   introAnimation();
   pixelSnap();
+  initCapsuleTooltips();
   checkAutoUpdate();
 }

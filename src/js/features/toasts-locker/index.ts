@@ -85,8 +85,10 @@ export function showToast(kind: string, text: string, ms?: number): boolean {
 
 let bioTimer: ReturnType<typeof setTimeout> | undefined;
 let bioAnimPhaseTimer: ReturnType<typeof setTimeout> | undefined;
+let bioAnimSwapTimer: ReturnType<typeof setTimeout> | undefined;
 let bioStartTimer: ReturnType<typeof setTimeout> | undefined;
 let bioEndTimer: ReturnType<typeof setTimeout> | undefined;
+let bioBackTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const BIO_SVGS = {
   scan: `<svg class="bio-scan-svg" viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -173,10 +175,12 @@ export function triggerBiometricMorph(type: string, label?: string): void {
 
   clearTimeout(bioTimer);
   clearTimeout(bioAnimPhaseTimer);
+  clearTimeout(bioAnimSwapTimer);
   clearTimeout(bioStartTimer);
   clearTimeout(bioEndTimer);
+  clearTimeout(bioBackTimer);
 
-  island.classList.remove('bt-hud-active', 'hud-out', 'hud-back');
+  island.classList.remove('bt-hud-active', 'hud-has-actions', 'hud-out', 'hud-back');
   island.classList.remove('welcome-hud');
   island.classList.add('bio-hud');
   document.getElementById('c-bt-hud')?.classList.add('hidden');
@@ -191,12 +195,12 @@ export function triggerBiometricMorph(type: string, label?: string): void {
   bioStartTimer = setTimeout(() => {
     island.classList.remove('hud-pre');
     island.classList.add('biometric-active');
-  }, 130);
+  }, 95);
 
   bioAnimPhaseTimer = setTimeout(() => {
     const cur = glyph.firstElementChild;
     if (cur) cur.classList.add('bio-leave');
-    setTimeout(() => { glyph.innerHTML = BIO_SVGS.check; }, 150);
+    bioAnimSwapTimer = setTimeout(() => { glyph.innerHTML = BIO_SVGS.check; }, 150);
   }, 1150);
 
   bioTimer = setTimeout(() => {
@@ -204,7 +208,7 @@ export function triggerBiometricMorph(type: string, label?: string): void {
     bioEndTimer = setTimeout(() => {
       island.classList.remove('biometric-active', 'hud-out');
       island.classList.add('hud-back');
-      setTimeout(() => {
+      bioBackTimer = setTimeout(() => {
         box.classList.add('hidden');
         glyph.innerHTML = '';
         island.classList.remove('hud-back', 'bio-hud');
@@ -212,8 +216,8 @@ export function triggerBiometricMorph(type: string, label?: string): void {
         renderCenter();
         updateClocks();
         void refreshMedia();
-      }, 560);
-    }, 170);
+      }, 480);
+    }, 150);
   }, 2350);
 }
 
@@ -291,6 +295,11 @@ export function finishCompactTransferUI(): void {
   appState.transferring = false;
   appState.lastXferEnd = Date.now();
   lastReportedPct = -1;
+  const pauseBtn = document.getElementById('c-transfer-pause-btn');
+  if (pauseBtn) {
+    pauseBtn.classList.add('hidden');
+    pauseBtn.classList.remove('is-paused');
+  }
   endTransferStats();
   renderCenter();
   updateClocks();
@@ -405,7 +414,7 @@ export function nexusEnter(): boolean {
   nxActive = true;
   nxMode = '';
   glyph.innerHTML = '';
-  island.classList.remove('bt-hud-active', 'hud-out', 'hud-back');
+  island.classList.remove('bt-hud-active', 'hud-has-actions', 'hud-out', 'hud-back');
   document.getElementById('c-bt-hud')?.classList.add('hidden');
   island.classList.add('bio-hud');
   box.classList.remove('hidden');
@@ -416,7 +425,7 @@ export function nexusEnter(): boolean {
   nxEnterT = setTimeout(() => {
     island.classList.remove('hud-pre');
     island.classList.add('biometric-active');
-  }, 130);
+  }, 95);
   return true;
 }
 
@@ -507,8 +516,8 @@ export function nexusExit(): void {
       island.classList.remove('biometric-active', 'hud-out');
       island.classList.add('hud-back');
     }
-    nxBackT = setTimeout(nexusCleanup, 560);
-  }, 170);
+    nxBackT = setTimeout(nexusCleanup, 520);
+  }, 150);
 }
 
 // Mic loudness (0..1) from Nexus drives the listening bands; without it they keep their idle motion.

@@ -348,6 +348,9 @@ pub fn start(app: AppHandle) {
             for sel in sels {
                 let a = app.clone();
                 if let Some(h) = make_watcher(&sel, |_| {}, |_| {}, move || {
+                    if let Ok(mut g) = BATT_CACHE.lock() {
+                        *g = None;
+                    }
                     let _ = a.emit("bluetooth-changed", ());
                 }) {
                     handles.push(SendBox(h));
@@ -965,6 +968,16 @@ fn set_services_blocking(name: &str, on: bool) -> String {
 // =====================================================================================
 
 #[cfg(target_os = "windows")]
+fn is_bt_transport_suffix(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower.contains("hands-free")
+        || lower.contains("avrcp")
+        || lower.contains("battery service")
+        || lower.contains("serial over bluetooth")
+        || lower.contains("generic attribute")
+}
+
+#[cfg(target_os = "windows")]
 fn read_batteries() -> Vec<BtBatt> {
     use std::mem::{size_of, zeroed};
     use windows::core::{GUID, PCWSTR};
@@ -972,15 +985,19 @@ fn read_batteries() -> Vec<BtBatt> {
         SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo, SetupDiGetClassDevsW,
         SetupDiGetDevicePropertyW, DIGCF_ALLCLASSES, DIGCF_PRESENT, SP_DEVINFO_DATA,
     };
-    use windows::Win32::Devices::Properties::{DEVPKEY_Device_FriendlyName, DEVPROPKEY, DEVPROPTYPE};
+    use windows::Win32::Devices::Properties::{
+        DEVPKEY_Device_ContainerId, DEVPKEY_Device_FriendlyName, DEVPROPKEY, DEVPROPTYPE,
+    };
     use windows::Win32::Foundation::HWND;
 
     let battery_key = DEVPROPKEY {
         fmtid: GUID::from_u128(0x104EA319_6EE2_4701_BD47_8DDBF425BBE5),
         pid: 2,
     };
-    let mut out: Vec<BtBatt> = Vec::new();
-    for enumerator in ["BTHENUM", "BTHLE"] {
+    let mut container_names: HashMap<[u8; 16], String> = HashMap::new();
+    let mut raw_entries: Vec<(i32, String, Option<[u8; 16]>)> = Vec::new();
+
+    for enumerator in ["BTHENUM", "BTHLE", "BTHLEDEVICE", "BTHHFENUM"] {
         let wide: Vec<u16> = enumerator.encode_utf16().chain(std::iter::once(0)).collect();
         unsafe {
             let Ok(set) = SetupDiGetClassDevsW(None, PCWSTR(wide.as_ptr()), HWND::default(), DIGCF_PRESENT | DIGCF_ALLCLASSES) else {
@@ -995,27 +1012,60 @@ fn read_batteries() -> Vec<BtBatt> {
                 }
                 index += 1;
 
+                let mut nbuf = [0u8; 512];
+                let mut ntype = DEVPROPTYPE(0);
+                let name = if SetupDiGetDevicePropertyW(set, &data, &DEVPKEY_Device_FriendlyName, &mut ntype, Some(&mut nbuf[..]), None, 0).is_ok() {
+                    let units: Vec<u16> = nbuf.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|&u| u != 0).collect();
+                    String::from_utf16_lossy(&units)
+                } else {
+                    String::new()
+                };
+
+                let mut cbuf = [0u8; 16];
+                let mut ctype = DEVPROPTYPE(0);
+                let cid = if SetupDiGetDevicePropertyW(set, &data, &DEVPKEY_Device_ContainerId, &mut ctype, Some(&mut cbuf[..]), None, 0).is_ok() {
+                    Some(cbuf)
+                } else {
+                    None
+                };
+
+                if let Some(c) = cid {
+                    if !name.is_empty() {
+                        let replace = match container_names.get(&c) {
+                            None => true,
+                            Some(existing) => is_bt_transport_suffix(existing) && !is_bt_transport_suffix(&name),
+                        };
+                        if replace {
+                            container_names.insert(c, name.clone());
+                        }
+                    }
+                }
+
                 let mut ptype = DEVPROPTYPE(0);
                 let mut buf = [0u8; 8];
                 if SetupDiGetDevicePropertyW(set, &data, &battery_key, &mut ptype, Some(&mut buf[..]), None, 0).is_err() {
                     continue;
                 }
                 let pct = buf[0] as i32;
-                if !(0..=100).contains(&pct) {
-                    continue;
-                }
-                let mut nbuf = [0u8; 512];
-                let mut ntype = DEVPROPTYPE(0);
-                if SetupDiGetDevicePropertyW(set, &data, &DEVPKEY_Device_FriendlyName, &mut ntype, Some(&mut nbuf[..]), None, 0).is_err() {
-                    continue;
-                }
-                let units: Vec<u16> = nbuf.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|&u| u != 0).collect();
-                let name = String::from_utf16_lossy(&units);
-                if !name.is_empty() && !out.iter().any(|b| b.name == name) {
-                    out.push(BtBatt { name, pct });
+                if (0..=100).contains(&pct) {
+                    raw_entries.push((pct, name, cid));
                 }
             }
             let _ = SetupDiDestroyDeviceInfoList(set);
+        }
+    }
+
+    let mut out: Vec<BtBatt> = Vec::new();
+    for (pct, name, cid) in raw_entries {
+        if !name.is_empty() && !out.iter().any(|b| b.name == name) {
+            out.push(BtBatt { name: name.clone(), pct });
+        }
+        if let Some(c) = cid {
+            if let Some(clean) = container_names.get(&c) {
+                if !clean.is_empty() && !out.iter().any(|b| b.name == *clean) {
+                    out.push(BtBatt { name: clean.clone(), pct });
+                }
+            }
         }
     }
     out
@@ -1103,5 +1153,14 @@ mod tests {
         assert_eq!(bt_kind_classic(2, 0), "phone");
         assert_eq!(bt_kind_le(15, 1), "keyboard");
         assert_eq!(bt_kind_le(3, 0), "watch");
+    }
+
+    #[test]
+    fn detects_bluetooth_transport_subnode_suffixes() {
+        assert!(super::is_bt_transport_suffix("AB-SB18R Hands-Free AG"));
+        assert!(super::is_bt_transport_suffix("Airdopes 800 Avrcp Transport"));
+        assert!(super::is_bt_transport_suffix("Battery Service"));
+        assert!(!super::is_bt_transport_suffix("AB-SB18R"));
+        assert!(!super::is_bt_transport_suffix("AB-103 MK"));
     }
 }

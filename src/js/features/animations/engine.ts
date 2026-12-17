@@ -168,10 +168,22 @@ export function buildIslandTracePath(
     };
   }
 
-  const padX = 2;
+  const padX = style === 'curved' ? 20 : 2;
   const x0 = padX;
   const x1 = padX + w;
   const yBot = h + 0.5;
+  if (style === 'curved') {
+    const earX = 15;
+    const yTop = 1;
+    const earY = Math.min(16, Math.max(4, yBot - r - yTop - 0.5));
+    return {
+      padX,
+      padY: yTop,
+      vbW: w + padX * 2,
+      vbH: h + 5,
+      d: `M ${x0 - earX},${yTop} A ${earX} ${earY} 0 0 1 ${x0},${yTop + earY} V ${yBot - r} Q ${x0},${yBot} ${x0 + r},${yBot} H ${x1 - r} Q ${x1},${yBot} ${x1},${yBot - r} V ${yTop + earY} A ${earX} ${earY} 0 0 1 ${x1 + earX},${yTop}`
+    };
+  }
   return {
     padX,
     padY: 1,

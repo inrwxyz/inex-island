@@ -96,8 +96,13 @@ html,body{width:100vw;height:100vh;overflow:hidden;background:transparent;
 .pill.curved{border-radius:0 0 13px 13px}
 .pill.floating{margin-top:7px;border-radius:18px;border:1px solid #2c2c30}
 .pill.sp{justify-content:space-between;padding:0 12px}
-.pill.hud{height:40px;padding:0 13px 0 10px;justify-content:space-between}
-.pill.floating.hud{height:37px;border-radius:19px}
+.pill.hud{height:31px;padding:0 10px 0 8px;justify-content:space-between}
+.pill.floating.hud{height:31px;border-radius:18px}
+.pill.hud .hd-l{gap:7px;min-width:0}
+.pill.hud .hd-ic{font-size:15px}
+.pill.hud .hd-t b{font-size:10px}
+.pill.hud .hd-t small{font-size:8px}
+.pill.hud .hd-ring{width:15px;height:15px;border-width:2px}
 .pill.lock{height:92px;border-radius:33px;margin-top:10px;padding:0;flex-direction:column;gap:6px;border:0}
 .pill.gl{width:170px;height:34px;border-radius:12px;margin-top:20px;border:.5px solid rgba(255,255,255,.3)}
 

@@ -40,10 +40,6 @@
 .island.state-compact.anim-radar-card-open :is(.c-left, .c-center, .c-right, .c-bt-hud, .c-biometric-hud, .c-alarm-hud, .c-timer-chip) {
   display: none;
 }
-.island.state-compact.anim-radar-card-open.has-curved-ears::before,
-.island.state-compact.anim-radar-card-open.has-curved-ears::after {
-  display: none;
-}
 .anim-radar-card {
   display: flex;
   flex-direction: column;
@@ -174,6 +170,11 @@
   border-radius: 0 0 18px 18px;
   transform-origin: 50% 0%;
 }
+.anim-radar-ring.is-curved {
+  border: 0;
+  overflow: visible;
+  transform-origin: 50% 0%;
+}
 .anim-radar-ring.is-floating {
   border-radius: 999px;
   transform-origin: 50% 18%;
@@ -295,16 +296,16 @@
   z-index: 120;
 }
 .anim-trace-track {
-  stroke: rgba(255, 255, 255, 0.12);
-  stroke-width: 2;
+  stroke: rgba(255, 255, 255, 0.10);
+  stroke-width: 1.5;
 }
 .anim-trace-fg {
-  stroke-width: 2.5;
+  stroke-width: 2.0;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.14s linear;
 }
 .anim-trace-pulse {
-  stroke-width: 2.8;
+  stroke-width: 2.2;
   stroke-linecap: round;
   opacity: 0.72;
   animation: animTraceSweep 1.35s linear infinite;

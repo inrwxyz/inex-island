@@ -286,5 +286,5 @@ export function applyTheme(s: InexSettings): void {
 
   const NOTCH_RADIUS = 8;
   root.setProperty('--radius', NOTCH_RADIUS + 'px');
-  root.setProperty('--radius-menu', Math.round(NOTCH_RADIUS * 1.15) + 'px');
+  root.setProperty('--radius-menu', Math.max(18, Math.round(NOTCH_RADIUS * 2.25)) + 'px');
 }

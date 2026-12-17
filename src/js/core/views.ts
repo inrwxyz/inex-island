@@ -87,7 +87,6 @@ export function updateCompactStateClasses(): void {
   if (!island) return;
   const isPrompt = !!(appState.prompting || appState.lockerPrompting);
   const isBusy = !!(appState.transferring || isPrompt || appState.toast);
-  const hasBadges = (appState.trayFiles?.length || 0) > 0 || (appState.peers?.length || 0) > 0;
   if (_wasCompactBusy && !isBusy && island.classList.contains('state-compact') &&
       !island.classList.contains('bt-hud-active') && !island.classList.contains('alarm-active') &&
       !island.classList.contains('biometric-active')) {
@@ -97,7 +96,7 @@ export function updateCompactStateClasses(): void {
   }
   _wasCompactBusy = isBusy;
   island.classList.toggle('has-toast', !!appState.toast);
-  island.classList.toggle('has-badges', hasBadges && !appState.mediaPlaying && !isBusy);
+  island.classList.remove('has-badges');
   island.classList.toggle('media-active', !!appState.mediaPlaying && !isBusy);
 }
 

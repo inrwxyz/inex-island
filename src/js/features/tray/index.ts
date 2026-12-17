@@ -9,9 +9,11 @@ import {
   getDropMode,
   openDeckDrop,
   offerFilesToPeer,
+  stageDirectDropFiles,
   startInexDrop,
   dropActive,
   openDropView,
+  openQsView,
   openP2PView
 } from '../file-transfer/index.js';
 import type { TrayFileItem } from '../../../types/models.js';
@@ -279,6 +281,31 @@ export async function deckSendToInexDrop(): Promise<void> {
   openDeckDrop('qs');
 }
 
+async function sendDroppedPathsToInexDrop(
+  paths: string[],
+  metas: Array<{ path: string; name: string; size: number }>
+): Promise<void> {
+  if (getDropMode() === 'p2p') {
+    const dropItems: TrayFileItem[] = metas.map((m) => ({
+      id: trayIdSeq++,
+      name: m.name,
+      size: m.size,
+      path: m.path
+    }));
+    if (dropItems.length && (appState.peers || []).length > 0) {
+      appState.peers.forEach((p) => offerFilesToPeer(p.id, [...dropItems]));
+    } else if (dropItems.length) {
+      showTrayToast('info', 'Press Generate, connect a peer, then send', 2200);
+    }
+    if (isDeckMenu()) openDeckDrop('p2p');
+    else openP2PView();
+    return;
+  }
+  await stageDirectDropFiles(paths);
+  if (isDeckMenu()) openDeckDrop('qs');
+  else openQsView();
+}
+
 export async function addDroppedPaths(paths: string[], target?: string): Promise<void> {
   let metas = await tryInvoke<Array<{ path: string; name: string; size: number }>>('file_info', { paths });
   if (!Array.isArray(metas)) {
@@ -287,6 +314,14 @@ export async function addDroppedPaths(paths: string[], target?: string): Promise
       const name = parts[parts.length - 1] || 'file';
       return { path: p, name, size: 0 };
     });
+  }
+  if (target === 'drop') {
+    if (!metas.length) {
+      goCompact();
+      return;
+    }
+    await sendDroppedPathsToInexDrop(metas.map((m) => m.path), metas);
+    return;
   }
   let added = 0;
   for (const m of metas) {
@@ -300,12 +335,11 @@ export async function addDroppedPaths(paths: string[], target?: string): Promise
   }
   updateTrayUI();
   if (isDeckMenu()) {
-    if (target === 'drop') void deckSendToInexDrop();
-    else openDeckTrayView(false);
+    openDeckTrayView(false);
   } else {
     openTrayView();
   }
-  if (added > 0 && target !== 'drop') {
+  if (added > 0) {
     requestAnimationFrame(() => {
       bus.emit('anim:tray-drop', {
         menuLayout: isDeckMenu() ? 'deck' : 'classic',
@@ -343,9 +377,11 @@ export function onNativeDropDeck(p: NativeDropPayload): void {
   if (appState.currentView === 'view-control-deck' && deckEl?.classList.contains('notes-open')) {
     if (routeDropToNotes(p, document.getElementById('qn-d-editor-card'))) return;
   }
+  const inDeckDrop = appState.currentView === 'view-control-deck' &&
+    (appState.deckSubId === 'view-inexdrop' || appState.deckSubId === 'view-p2p');
   if (p.type === 'enter' || p.type === 'over') {
     clearTimeout(dropLeaveTimeout);
-    if (appState.draggingOut) return;
+    if (appState.draggingOut || inDeckDrop) return;
     if (deckTrayPaneOpen() || appState.currentView === 'view-tray-deck') {
       document.getElementById('view-tray-deck')?.classList.add('dragging');
     } else {
@@ -356,7 +392,7 @@ export function onNativeDropDeck(p: NativeDropPayload): void {
     clearTimeout(dropLeaveTimeout);
     dropLeaveTimeout = setTimeout(() => {
       const inPane = deckTrayPaneOpen();
-      if (appState.draggingOut || (!inPane && appState.currentView !== 'view-tray-deck')) return;
+      if (appState.draggingOut || inDeckDrop || (!inPane && appState.currentView !== 'view-tray-deck')) return;
       setDeckDropHover(null);
       document.getElementById('view-tray-deck')?.classList.remove('dragging');
       if (!inPane && appState.deckTrayByDrag) goCompact();
@@ -368,12 +404,14 @@ export function onNativeDropDeck(p: NativeDropPayload): void {
       goCompact();
       return;
     }
-    const target = (p.position && deckDropTargetAt(p.position)) || (appState.deckDropTarget as string | null) || 'tray';
+    const target = inDeckDrop
+      ? 'drop'
+      : ((p.position && deckDropTargetAt(p.position)) || (appState.deckDropTarget as string | null) || 'tray');
     setDeckDropHover(null);
     document.getElementById('view-tray-deck')?.classList.remove('dragging');
     appState.deckTrayByDrag = false;
     if (p.paths && p.paths.length) void addDroppedPaths(p.paths, target);
-    else if (!deckTrayPaneOpen() && appState.currentView !== 'view-tray-deck') goCompact();
+    else if (!inDeckDrop && !deckTrayPaneOpen() && appState.currentView !== 'view-tray-deck') goCompact();
   }
 }
 
@@ -387,9 +425,10 @@ export function onNativeDrop(p: NativeDropPayload | null | undefined): void {
     onNativeDropDeck(p);
     return;
   }
+  const inDropView = appState.currentView === 'view-inexdrop' || appState.currentView === 'view-p2p';
   if (p.type === 'enter' || p.type === 'over') {
     clearTimeout(dropLeaveTimeout);
-    if (!appState.draggingOut && appState.currentView !== 'view-drop' && appState.currentView !== 'view-tray') {
+    if (!appState.draggingOut && !inDropView && appState.currentView !== 'view-drop' && appState.currentView !== 'view-tray') {
       if (typeof window.switchView === 'function') {
         window.switchView('view-drop', 'state-drop', ISLAND_WIN_W, 92);
       }
@@ -408,7 +447,7 @@ export function onNativeDrop(p: NativeDropPayload | null | undefined): void {
       goCompact();
       return;
     }
-    if (p.paths && p.paths.length) void addDroppedPaths(p.paths);
+    if (p.paths && p.paths.length) void addDroppedPaths(p.paths, inDropView ? 'drop' : undefined);
     else if (appState.currentView === 'view-drop') goCompact();
   }
 }
@@ -465,7 +504,7 @@ export function updateTrayUI(): void {
     deckTrayBadge.classList.toggle('hidden', count === 0);
   }
   document.getElementById('deck-tray-btn')?.setAttribute('title', `File Tray (${count} File${count === 1 ? '' : 's'})`);
-  document.getElementById('c-tray-btn')?.classList.toggle('hidden', count === 0);
+  document.getElementById('c-tray-btn')?.classList.add('hidden');
   renderDeckTray();
   updateCompactStateClasses();
 

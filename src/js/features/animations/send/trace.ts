@@ -8,11 +8,32 @@ import type { AnimationModule } from '../registry.js';
 
 let _resizeObs: ResizeObserver | null = null;
 let _transHandler: (() => void) | null = null;
+let _morphRaf = 0;
 let _lastPct = 0;
 let _lastDir = 'send';
 let _activeTok = 0;
 
+function stopMorphSync(): void {
+  if (_morphRaf) {
+    cancelAnimationFrame(_morphRaf);
+    _morphRaf = 0;
+  }
+}
+
+function startMorphSync(tok: number, durationMs = 640): void {
+  stopMorphSync();
+  const until = performance.now() + durationMs;
+  const tick = (now: number): void => {
+    _morphRaf = 0;
+    if (!isToken('send', tok) || !island) return;
+    mountOrUpdateSvg(_lastPct, _lastDir);
+    if (now < until) _morphRaf = requestAnimationFrame(tick);
+  };
+  _morphRaf = requestAnimationFrame(tick);
+}
+
 function removeTraceOverlay(): void {
+  stopMorphSync();
   if (_resizeObs) {
     try { _resizeObs.disconnect(); } catch { /* ignore */ }
     _resizeObs = null;
@@ -115,8 +136,10 @@ export const sendTrace: AnimationModule = {
     island.classList.add('anim-edge-trace');
     island.classList.remove('anim-trace-done');
     mountOrUpdateSvg(_lastPct, _lastDir);
+    startMorphSync(_activeTok);
 
     _transHandler = () => {
+      stopMorphSync();
       if (isToken('send', _activeTok)) mountOrUpdateSvg(_lastPct, _lastDir);
     };
     island.addEventListener('transitionend', _transHandler);

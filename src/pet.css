@@ -108,35 +108,34 @@
 .island.hud-stretch-active .c-wellness-hud { --wl: #ffb86b; }
 
 .island.state-compact.wellness-hud-active {
-  /* identical size, corners and spring to the device-connect HUD (.bt-hud-active) */
-  width: 220px; height: 37px; border-radius: 19px; top: 7px;
+  /* aligned to Media pill size (192x31) with Curved ears preserved */
+  width: 192px; height: 31px; border-radius: 18px; top: 7px;
   background: var(--notch-bg); color: var(--notch-fg); border: 0; box-shadow: none;
   --ear-edge: 0px;
-  transition: width 0.65s var(--spring-pop), height 0.6s var(--spring-pop),
-              top 0.45s var(--ease-close), border-radius 0.5s var(--ease-close);
+  transition: width 0.55s var(--spring-pop), height 0.48s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.44s var(--ease-close);
 }
 .island:not([data-style="floating"]).state-compact.wellness-hud-active {
-  top: 0; height: 40px;
+  top: 0; height: 31px;
   border-radius: 0 0 var(--radius) var(--radius);                       /* follows Settings > Corner Roundness */
 }
-.island.state-compact.wellness-hud-active .compact-bar { padding: 0 12px 0 9px; justify-content: space-between; height: 100%; }
-.island:not([data-style="floating"]).state-compact.wellness-hud-active .compact-bar { padding: 0 13px 0 10px; }
+.island.state-compact.wellness-hud-active .compact-bar { padding: 0 10px 0 8px; justify-content: space-between; height: 100%; }
+.island:not([data-style="floating"]).state-compact.wellness-hud-active .compact-bar { padding: 0 10px 0 8px; }
 .island.state-compact.wellness-hud-active :is(.c-left, .c-center, .c-right, .c-biometric-hud, .c-bt-hud, .c-timer-chip) { display: none; }
 .island.state-compact.wellness-hud-active .c-wellness-hud { display: flex; }
-.island.state-compact.wellness-hud-active .notch-ear { display: none; }
-.island.island.island.island.island.island.island.state-compact.wellness-hud-active { border-color: transparent; }
+.island.state-compact.wellness-hud-active { border-color: transparent; }
 .island.hud-out .c-wellness-hud { animation: hudOut 0.16s ease-in forwards; }
 
-.c-wellness-hud > * { animation: wlIn 0.45s var(--ease-close) both; }
-.c-wellness-hud > .wl-ico { animation-delay: 0.14s; }
-.c-wellness-hud > .wl-text { animation-delay: 0.2s; }
+.c-wellness-hud > * { animation: wlIn 0.42s var(--ease-close) both; }
+.c-wellness-hud > .wl-ico { animation-delay: 0.12s; }
+.c-wellness-hud > .wl-text { animation-delay: 0.18s; }
 @keyframes wlIn { 0% { opacity: 0; transform: scale(0.9) translate3d(0, 2px, 0); } 100% { opacity: 1; transform: none; } }
 
-.wl-ico { flex: none; width: 23px; height: 23px; display: flex; align-items: center; justify-content: center; }
-.wl-svg { display: block; width: 20px; height: 20px; overflow: visible; fill: none; stroke: var(--wl); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.wl-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.2; }
-.wl-title { font-size: 10.5px; font-weight: 600; letter-spacing: -0.015em; color: var(--notch-fg, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wl-sub { font-size: 8.5px; font-weight: 500; letter-spacing: -0.005em; color: var(--notch-fg-dim, rgba(255, 255, 255, 0.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-ico { flex: none; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.wl-svg { display: block; width: 17px; height: 17px; overflow: visible; fill: none; stroke: var(--wl); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.wl-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.15; }
+.wl-title { font-size: 10px; font-weight: 600; letter-spacing: -0.015em; color: var(--notch-fg, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-sub { font-size: 8px; font-weight: 500; letter-spacing: -0.005em; color: var(--notch-fg-dim, rgba(255, 255, 255, 0.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* water: droplet falls, squashes, ripples spread */
 .wl-svg .drop { fill: var(--wl); fill-opacity: 0.92; stroke: none; transform-box: fill-box; transform-origin: 50% 100%; animation: wlDrop 0.9s var(--ease-close) 0.15s both; }

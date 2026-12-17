@@ -39,7 +39,7 @@ function stage(inner: string, extraCls?: string): string {
 
 function hud(icon: string, tone: string, name: string, tag: string, ring?: boolean): string {
   const r = ring ? `<span class="hd-ring ${tone}"></span>` : '';
-  return pill(`<span class="hd-l">${ic(icon, 'hd-ic ' + tone)}<span class="hd-t"><b>${name}</b><small>${tag}</small></span></span>${r}`, 'hud', 220);
+  return pill(`<span class="hd-l">${ic(icon, 'hd-ic ' + tone)}<span class="hd-t"><b>${name}</b><small>${tag}</small></span></span>${r}`, 'hud', 192);
 }
 
 function lockCard(): string {

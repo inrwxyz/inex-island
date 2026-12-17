@@ -359,6 +359,31 @@ export async function sendFilesToDevice(dev: QsDevice): Promise<void> {
   }
 }
 
+const COMPACT_PAUSE_SVG = '<svg viewBox="0 0 24 24" width="8" height="8" fill="currentColor" stroke="none"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+const COMPACT_RESUME_SVG = '<svg viewBox="0 0 24 24" width="8" height="8" fill="currentColor" stroke="none"><polygon points="7 5 19 12 7 19"/></svg>';
+
+function syncCompactPauseBtn(paused: boolean, visible?: boolean): void {
+  const compactPause = document.getElementById('c-transfer-pause-btn');
+  if (!compactPause) return;
+  if (visible !== undefined) compactPause.classList.toggle('hidden', !visible);
+  compactPause.classList.toggle('is-paused', paused);
+  compactPause.innerHTML = paused ? COMPACT_RESUME_SVG : COMPACT_PAUSE_SVG;
+  compactPause.setAttribute('title', paused ? 'Resume transfer' : 'Pause transfer');
+}
+
+function toggleQuickSharePause(): void {
+  transferPaused = !transferPaused;
+  const btnPause = $('btn-qs-pause');
+  if (btnPause) btnPause.textContent = transferPaused ? 'Resume' : 'Pause';
+  syncCompactPauseBtn(transferPaused);
+  const tSpeed = $('qs-xfer-speed');
+  if (tSpeed) tSpeed.textContent = transferPaused ? 'Paused' : '';
+  const tPct = $('qs-xfer-pct');
+  const curPct = tPct ? parseInt(tPct.textContent || '0', 10) || 0 : 0;
+  bus.emit('transfer:progress', { pct: curPct, speed: transferPaused ? 'Paused' : '' });
+  void invokeTauri('control_quick_share', { cmd: transferPaused ? 'p' : 'r' });
+}
+
 export function showTransferBox(title: string, sub: string, canPause?: boolean): void {
   inTransfer = true;
   transferPaused = false;
@@ -387,6 +412,7 @@ export function showTransferBox(title: string, sub: string, canPause?: boolean):
     pauseBtn.textContent = 'Pause';
     pauseBtn.classList.toggle('hidden', !canPause);
   }
+  syncCompactPauseBtn(false, !!canPause);
   if (cancelBtn) {
     cancelBtn.disabled = false;
     cancelBtn.classList.remove('hidden');
@@ -400,6 +426,7 @@ export function showTransferBox(title: string, sub: string, canPause?: boolean):
 }
 
 export function endTransfer(delay = 2800, ok = true): void {
+  syncCompactPauseBtn(false, false);
   clearTimeout(xferHideTimer);
   xferHideTimer = setTimeout(() => {
     const box = document.getElementById('qs-transfer-box');
@@ -516,6 +543,20 @@ export async function declineTransferPrompt(silent = false): Promise<void> {
   if (!silent) {
     bus.emit('toast:show', { icon: 'unphone', title: 'Transfer declined', ms: 1800 });
   }
+}
+
+export async function stageDirectDropFiles(paths: string[]): Promise<void> {
+  const clean = (paths || []).filter(Boolean);
+  if (!clean.length) return;
+  selectedFiles = [...new Set(clean)];
+  try {
+    await invokeTauri('clear_staged_quick_share_files');
+    await invokeTauri('stage_quick_share_files', { paths: selectedFiles });
+  } catch (err) {
+    console.warn('stageDirectDropFiles error:', err);
+  }
+  if (!dropActive) await startInexDrop();
+  renderSelection();
 }
 
 export async function startInexDrop(): Promise<void> {
@@ -760,6 +801,7 @@ export function initQuickShare(): void {
         transferPaused = true;
         const btnPause = document.getElementById('btn-qs-pause');
         if (btnPause) btnPause.textContent = 'Resume';
+        syncCompactPauseBtn(true);
         const tSpeed = document.getElementById('qs-xfer-speed');
         if (tSpeed) tSpeed.textContent = 'Paused';
         const tPct = document.getElementById('qs-xfer-pct');
@@ -771,6 +813,7 @@ export function initQuickShare(): void {
         transferPaused = false;
         const btnPause = document.getElementById('btn-qs-pause');
         if (btnPause) btnPause.textContent = 'Pause';
+        syncCompactPauseBtn(false);
         break;
       }
       case 'progress': {
@@ -1003,16 +1046,10 @@ export function initQuickShare(): void {
     renderSelection();
   });
 
-  $('btn-qs-pause')?.addEventListener('click', () => {
-    transferPaused = !transferPaused;
-    const btnPause = $('btn-qs-pause');
-    if (btnPause) btnPause.textContent = transferPaused ? 'Resume' : 'Pause';
-    const tSpeed = $('qs-xfer-speed');
-    if (tSpeed) tSpeed.textContent = transferPaused ? 'Paused' : '';
-    const tPct = $('qs-xfer-pct');
-    const curPct = tPct ? parseInt(tPct.textContent || '0', 10) || 0 : 0;
-    bus.emit('transfer:progress', { pct: curPct, speed: transferPaused ? 'Paused' : '' });
-    void invokeTauri('control_quick_share', { cmd: transferPaused ? 'p' : 'r' });
+  $('btn-qs-pause')?.addEventListener('click', toggleQuickSharePause);
+  $('c-transfer-pause-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleQuickSharePause();
   });
 
   $('btn-qs-cancel')?.addEventListener('click', () => {

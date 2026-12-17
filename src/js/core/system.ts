@@ -177,11 +177,10 @@ export async function syncDeckStatsUI(): Promise<void> {
           const kind = btDev.kind || 'bt';
           const isBuds = (kind === 'headphones' || !kind || kind === 'bt') && /airpod|buds|earbud|earphone|airdope|tws|pods|wf-/i.test(btDev.name || '');
           const icons = DEV_ICONS as Record<string, string> | undefined;
-          icoEl.innerHTML = isBuds && typeof BUDS_SVG !== 'undefined'
-            ? BUDS_SVG.replace(/budg/g, 'budg-card')
-            : (icons && icons[kind]
-              ? icons[kind]
-              : (icons?.bt ? icons.bt : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>'));
+          const resolvedKind = icons && icons[kind] ? kind : (isBuds ? 'headphones' : 'bt');
+          icoEl.innerHTML = icons && icons[resolvedKind]
+            ? icons[resolvedKind]
+            : (icons?.bt ? icons.bt : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="12" width="4" height="7" rx="1.8"/><rect x="17.5" y="12" width="4" height="7" rx="1.8"/><path d="M19.5 19v.5a3 3 0 0 1-3 3H14"/><rect x="10.8" y="21.4" width="3.4" height="2.2" rx="1.1" fill="currentColor" stroke="none"/></svg>');
           icoEl.className = 'mx-bt-ico';
         }
         const pctEl = document.getElementById('deck-bt-dev-pct');
@@ -561,7 +560,7 @@ export function initSystemPolling(): void {
   if (compactBarEl) {
     compactBarEl.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('#c-media-btn, #c-eq, #c-tray-btn, #c-peer-badge, #c-incoming-alert, #c-transfer-cancel-btn, #btn-hud-accept, #btn-hud-decline, #c-alarm-box, #btn-alarm-snooze, #btn-alarm-dismiss')) {
+      if (target?.closest('#c-media-btn, #c-eq, #c-tray-btn, #c-peer-badge, #c-incoming-alert, #c-transfer-pause-btn, #c-transfer-cancel-btn, #btn-hud-accept, #btn-hud-decline, #c-alarm-box, #btn-alarm-snooze, #btn-alarm-dismiss')) {
         return;
       }
       if (island?.classList.contains('alarm-active')) {

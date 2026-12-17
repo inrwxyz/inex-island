@@ -29,7 +29,7 @@ let alarmBackT: ReturnType<typeof setTimeout> | undefined;
 let alarmCleanT: ReturnType<typeof setTimeout> | undefined;
 
 export function alarmClearOtherHuds(): void {
-  island?.classList.remove('bt-hud-active', 'biometric-active', 'bio-hud', 'hud-pre', 'hud-back', 'hud-out');
+  island?.classList.remove('bt-hud-active', 'hud-has-actions', 'biometric-active', 'bio-hud', 'hud-pre', 'hud-back', 'hud-out');
   const btHud = $('c-bt-hud');
   if (btHud) btHud.classList.add('hidden');
   const bioBox = $('c-biometric-box');

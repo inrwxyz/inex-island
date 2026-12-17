@@ -17,12 +17,12 @@
   --on: 255, 255, 255;
   --line: rgba(255, 255, 255, 0.45);
   --radius: 13px;
-  --radius-menu: 15px;
+  --radius-menu: 18px;
   --accent-green: #22c55e;
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
   /* Real spring curves (WebView2 supports linear()); cubic-bezier fallback is declared first on each use. */
   --spring-menu: linear(0, 0.0192, 0.0677, 0.1347, 0.2119, 0.2934, 0.3749, 0.4535, 0.5272, 0.5949, 0.656, 0.7105, 0.7583, 0.7999, 0.8357, 0.8663, 0.8921, 0.9137, 0.9317, 0.9465, 0.9586, 0.9684, 0.9763, 0.9826, 0.9875, 0.9914, 0.9943, 0.9966, 0.9982, 0.9994, 1.0003, 1.0009, 1.0012, 1.0014, 1.0015, 1.0015, 1.0015, 1.0014, 1.0013, 1.0012, 1);
-  --spring-pop: linear(0, 0.0283, 0.0995, 0.1964, 0.3057, 0.4179, 0.526, 0.6255, 0.7138, 0.7898, 0.8532, 0.9046, 0.945, 0.9757, 0.9981, 1.0136, 1.0235, 1.0291, 1.0313, 1.0312, 1.0295, 1.0267, 1.0234, 1.0199, 1.0164, 1.0131, 1.0102, 1.0076, 1.0055, 1.0037, 1.0022, 1.0012, 1.0003, 0.9998, 0.9994, 0.9991, 0.999, 0.999, 0.999, 0.9991, 1);
+  --spring-pop: linear(0, 0.032, 0.112, 0.218, 0.336, 0.456, 0.568, 0.668, 0.754, 0.826, 0.884, 0.930, 0.964, 0.988, 1.004, 1.013, 1.017, 1.018, 1.016, 1.013, 1.009, 1.006, 1.003, 1.001, 1.0005, 1);
   --ease-close: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: dark;
 }
@@ -87,7 +87,6 @@ body {
               background 0.25s ease,
               border-radius 0.4s var(--ease-close),
               top 0.28s var(--spring);   /* zoom is transitioned in the state rules below: the menu is always 1.10 and the pill follows the Notch UI scale, so a switch between them has to animate or the box jumps in size */
-  transition-timing-function: initial;
   backface-visibility: hidden;
   overflow: hidden;
   position: relative;
@@ -96,15 +95,23 @@ body {
 .island.has-curved-ears {
   overflow: visible;
 }
+/* Curved solid/glass notch needs no invisible 1px border pushing ear anchors inward across zoom scales */
+.island.has-curved-ears:not([data-mode="ghost"]):not([data-style="floating"]):not(.state-drop) {
+  border-width: 0;
+  padding: 0 1px 1px;
+  --ear-edge: 0px;
+}
+.island.has-curved-ears[data-menu="transparent"]:not(.state-compact) {
+  --ear-overlap: 0px;
+}
 .island.has-curved-ears > .view {
   overflow: hidden;
   border-radius: inherit;
 }
 
 /* ===== CURVED NOTCH: the ears are part of the island itself (::before = left ear, ::after = right ear) =====
-   No separate ear elements any more: they are the island's own pseudo-elements, so they are sized/moved by the very same
-   box and transitions, and they copy the island's own background ("inherit"), so notch + ears + menu are always ONE colour
-   (solid, translucent, media, popups...) with no seam. 16px concave flare, cut with a radial mask. */
+   Always visible across attached compact sizes, HUD popups and expanded menus when Curved is selected.
+   16px vector SVG masks with geometricPrecision prevent stair-step aliasing and top-tip clipping at non-100% scales. */
 .island.has-curved-ears::before,
 .island.has-curved-ears::after {
   --ear-size: 16px;
@@ -114,28 +121,48 @@ body {
   width: var(--ear-size);
   height: var(--ear-size);
   background: inherit;
+  backdrop-filter: inherit;
+  -webkit-backdrop-filter: inherit;
   pointer-events: none;
   z-index: 100;
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 0.28s var(--ease-close), opacity 0.2s ease;
 }
 .island.has-curved-ears::before {
   left: calc(-1 * var(--ear-edge, 1px) - var(--ear-size) + var(--ear-overlap, 0.5px));
-  -webkit-mask-image: radial-gradient(circle at 0 100%, transparent 15.5px, #000 16px);
-          mask-image: radial-gradient(circle at 0 100%, transparent 15.5px, #000 16px);
+  transform-origin: right top;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 V16 A16,16 0 0,0 0,0 Z' fill='%23000'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 V16 A16,16 0 0,0 0,0 Z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+          mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
 }
 .island.has-curved-ears::after {
   right: calc(-1 * var(--ear-edge, 1px) - var(--ear-size) + var(--ear-overlap, 0.5px));
-  -webkit-mask-image: radial-gradient(circle at 100% 100%, transparent 15.5px, #000 16px);
-          mask-image: radial-gradient(circle at 100% 100%, transparent 15.5px, #000 16px);
+  transform-origin: left top;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 A16,16 0 0,0 0,16 Z' fill='%23000'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath d='M0,0 H16 A16,16 0 0,0 0,16 Z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+          mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+}
+/* Voice / Lock / Welcome drops to a floating rounded squircle (top: 10px), so smoothly fold curved ears in sync */
+.island.has-curved-ears:is(.biometric-active, .hud-pre)::before,
+.island.has-curved-ears:is(.biometric-active, .hud-pre)::after {
+  opacity: 0;
+  transform: scaleX(0);
+  transition: transform 0.16s ease-in, opacity 0.12s ease-in;
+}
+/* Wait until floating Voice/Lock card finishes rising back to top: 0 before revealing curved ears */
+.island.has-curved-ears.bio-hud.hud-back::before,
+.island.has-curved-ears.bio-hud.hud-back::after {
+  transition: transform 0.22s 0.24s var(--ease-close), opacity 0.16s 0.24s ease;
 }
 /* The faint top highlight line stops at the island edge and made the ears look cut off: no highlight with ears */
 .island.has-curved-ears:not(.state-compact) { box-shadow: none; }
-/* no ears while hidden / intro / status pills / popups that open from the notch (plain pills), plus media & audio switcher */
-.island:is(.smart-hidden, .intro-pre, .biometric-active, .has-status, .state-status, [data-status-active="true"], .state-media, .state-sub.audio-view).has-curved-ears::before,
-.island:is(.smart-hidden, .intro-pre, .biometric-active, .has-status, .state-status, [data-status-active="true"], .state-media, .state-sub.audio-view).has-curved-ears::after,
-.island.state-compact:is(.bt-hud-active, .alarm-active, .transferring, .has-toast, .incoming-open, .hud-pre, .hud-back).has-curved-ears::before,
-.island.state-compact:is(.bt-hud-active, .alarm-active, .transferring, .has-toast, .incoming-open, .hud-pre, .hud-back).has-curved-ears::after {
-  display: none;
-}
 
 /* Growing = spring (tiny overshoot, Dynamic Island feel). Shrinking = smooth ease-out, no bounce. */
 .island.state-drop, .island.state-control, .island.state-control-deck, .island.state-tray,
@@ -215,22 +242,30 @@ body {
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out;
 }
 
-/* Ghost + Curved Notch: ONE continuous outline. ::before draws both curved ears (ring), ::after draws the notch sides + bottom;
-   the island's own border is hidden, and the side line is cut off above the ear (17px) so no line is left between notch and ears. */
-.island[data-mode="ghost"].state-compact.has-curved-ears { border-color: transparent; }
-.island[data-mode="ghost"].state-compact.has-curved-ears::before {
+/* Ghost + Curved Notch (idle transparent outline only): ONE continuous vector outline matching the 16px ear size.
+   When a solid HUD opens over Ghost mode, standard filled curved ears apply seamlessly. */
+.island[data-mode="ghost"].state-compact.has-curved-ears:not(.bt-hud-active):not(.alarm-active):not(.biometric-active):not(.wellness-hud-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.anim-radar-card-open):not(.hud-pre) { border-color: transparent; }
+.island[data-mode="ghost"].state-compact.has-curved-ears:not(.bt-hud-active):not(.alarm-active):not(.biometric-active):not(.wellness-hud-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.anim-radar-card-open):not(.hud-pre)::before {
   left: -17px; right: -17px; width: auto; height: 17px;
-  -webkit-mask-image: none; mask-image: none;
-  background-color: transparent;
-  background-image:
-    radial-gradient(circle at 0 100%, transparent 16px, var(--ghost-line) 16px, var(--ghost-line) 17px, transparent 17px),
-    radial-gradient(circle at 100% 100%, transparent 16px, var(--ghost-line) 16px, var(--ghost-line) 17px, transparent 17px);
-  background-size: 17px 17px, 17px 17px;
-  background-position: 0 0, 100% 0;
-  background-repeat: no-repeat;
+  transform-origin: center top;
+  background-color: var(--ghost-line);
+  background-image: none;
+  -webkit-mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M0.5,0.5 A16,16.5 0 0,1 16.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M16.5,0.5 A16,16.5 0 0,0 0.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E");
+          mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M0.5,0.5 A16,16.5 0 0,1 16.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' shape-rendering='geometricPrecision'%3E%3Cpath d='M16.5,0.5 A16,16.5 0 0,0 0.5,17' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='butt'/%3E%3C/svg%3E");
+  -webkit-mask-size: 17px 17px, 17px 17px;
+          mask-size: 17px 17px, 17px 17px;
+  -webkit-mask-position: 0 0, 100% 0;
+          mask-position: 0 0, 100% 0;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
 }
-.island[data-mode="ghost"].state-compact.has-curved-ears::after {
+.island[data-mode="ghost"].state-compact.has-curved-ears:not(.bt-hud-active):not(.alarm-active):not(.biometric-active):not(.wellness-hud-active):not(.transferring):not(.has-toast):not(.incoming-open):not(.anim-radar-card-open):not(.hud-pre)::after {
   left: -1px; right: -1px; top: 0; bottom: -1px; width: auto; height: auto;
+  transform-origin: center top;
   box-sizing: border-box;
   background: transparent;
   border: 1px solid var(--ghost-line);
@@ -253,7 +288,7 @@ body {
 
 /* Compact Sizes */
 .island.state-compact {
-  width: 156px;
+  width: 160px;
   height: 31px;
 }
 .island.state-compact.has-badges,
@@ -262,16 +297,6 @@ body {
 }
 .island.state-compact:hover:not(.no-hover-expand):not(.timer-live):not(.media-active):not(.transferring):not(.incoming-open):not(.anim-radar-card-open):not(.alarm-active):not(.biometric-active):not(.bio-hud):not(.bt-hud-active):not(.has-status):not(.state-status):not([data-status-active="true"]):not(.hud-back):not(.hud-out):not(.hud-pre) {
   width: 256px;
-}
-.island.state-compact.incoming-open {
-  width: 236px;
-}
-.island.state-compact.transferring {
-  width: 220px;
-}
-.island.state-compact.transferring.xfer-live { width: 220px; }
-.island.state-compact.has-toast {
-  width: 196px;
 }
 
 /* PRIORITY 1: During File Transfer, Toast OR Incoming File Alert -> Hide Clock, Media, Tray, Peers & Hover Widgets */
@@ -553,7 +578,7 @@ body {
   flex: none;
 }
 .inc-label {
-  max-width: 126px;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -612,4 +637,34 @@ body {
   border-radius: inherit;
 }
 #island .hidden.art-img { display: none; }
+
+/* Capsule pill tooltip replacing sharp rectangular native browser title popups inside the island */
+.inex-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 950;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--notch-bg, rgba(14, 14, 20, 0.96));
+  color: var(--notch-fg, #f5f5f7);
+  border: 1px solid rgba(var(--notch-fg-rgb, 245, 245, 247), 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-main);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate3d(var(--tip-x, 0px), calc(var(--tip-y, 0px) - 3px), 0) scale(0.94);
+  transition: opacity 0.14s ease, transform 0.18s var(--ease-close);
+}
+.inex-tip.visible {
+  opacity: 1;
+  transform: translate3d(var(--tip-x, 0px), var(--tip-y, 0px), 0) scale(1);
+}
 

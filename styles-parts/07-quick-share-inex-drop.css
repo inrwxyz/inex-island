@@ -114,37 +114,74 @@
 
 
 
-/* ==================== EVERY STATUS POPUP (transfer, toast, prompt, incoming file): exactly the Bluetooth HUD size ==================== */
-/* same width / height / corners / spring as .bt-hud-active; attached notch follows Settings > Corner Roundness */
-.island.state-compact:is(.transferring, .has-toast, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
-  width: 220px; height: 37px; border-radius: 19px; top: 7px;
+/* ==================== COMPACT TOASTS (Media size 192x31) VS ROOMY FILE TRANSFER / INCOMING OFFER (220-224x36) ==================== */
+.island.state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) {
+  width: 192px; height: 31px; border-radius: 18px; top: 7px;
   background: var(--notch-bg); color: var(--notch-fg); border-color: transparent;
   box-shadow: none;
-  transition: width 0.65s var(--spring-pop), height 0.6s var(--spring-pop),
-              top 0.45s var(--ease-close), border-radius 0.5s var(--ease-close);
+  transition: width 0.55s var(--spring-pop), height 0.48s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.44s var(--ease-close);
 }
-.island:not([data-style="floating"]).state-compact:is(.transferring, .has-toast, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
-  top: 0; height: 40px;
+.island:not([data-style="floating"]).state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) {
+  top: 0; height: 31px;
   border-radius: 0 0 var(--radius) var(--radius);
   box-shadow: none;
 }
-.island.state-compact:is(.transferring, .has-toast, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) .compact-bar {
-  padding: 0 12px 0 9px; height: 100%; justify-content: center;
+.island.state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) .compact-bar {
+  padding: 0 10px; height: 100%; justify-content: center;
 }
-.island.state-compact.transferring.xfer-live .compact-bar { padding: 0 12px 0 9px; height: 100%; justify-content: center; }
-.island.state-compact.transferring.xfer-live #c-center-trigger { flex: 1 1 auto; min-width: 0; }
-.island.state-compact.transferring.xfer-live #c-transfer-anim { width: 100%; min-width: 0; }
-.xfer-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.xfer-pct { white-space: nowrap; }
+.island.state-compact.has-toast .c-toast {
+  max-width: 100%; min-width: 0; gap: 5px; font-size: 10.5px;
+}
+.island.state-compact.has-toast #c-toast-text {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
-/* cancel: soft grey circle, turns red on hover */
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn {
-  width: 20px; height: 20px; margin-left: auto;
-  background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.14); color: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.85);
+.island.state-compact:is(.transferring, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
+  width: 192px; height: 31px; border-radius: 18px; top: 7px;
+  background: var(--notch-bg); color: var(--notch-fg); border-color: transparent;
+  box-shadow: none;
+  transition: width 0.58s var(--spring-pop), height 0.52s var(--spring-pop),
+              top 0.42s var(--ease-close), border-radius 0.46s var(--ease-close);
 }
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn svg { width: 9px; height: 9px; }
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn:hover { background: rgba(255, 69, 58, 0.9); color: #fff; transform: none; }
-.island.state-compact.transferring.xfer-live .c-transfer-cancel-btn:active { transform: scale(0.92); }
+.island.state-compact.incoming-open:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
+  width: 192px;
+}
+.island:not([data-style="floating"]).state-compact:is(.transferring, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) {
+  top: 0; height: 31px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: none;
+}
+.island.state-compact:is(.transferring, .incoming-open):not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open) .compact-bar {
+  padding: 0 8px 0 6px; height: 100%; justify-content: center;
+}
+.island.state-compact.transferring.xfer-live .compact-bar { padding: 0 7px 0 6px; height: 100%; justify-content: center; }
+.island.state-compact.transferring.xfer-live #c-center-trigger { flex: 1 1 auto; min-width: 0; }
+.island.state-compact.transferring.xfer-live #c-transfer-anim { width: 100%; min-width: 0; gap: 5px; }
+.island.state-compact.transferring .xfer-ring { width: 18px; height: 18px; }
+.island.state-compact.transferring .xfer-ring-wrap { width: 18px; height: 18px; }
+.island.state-compact.transferring .xfer-label { font-size: 9.5px; line-height: 1.1; }
+.island.state-compact.transferring .xfer-pct { font-size: 8.5px; line-height: 1.1; }
+.xfer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.xfer-pct { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.c-xfer-actions { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-left: auto; }
+#island .c-transfer-pause-btn.hidden { display: none; }
+
+/* pause + cancel: compact soft grey circles inside unified 192x31 transfer pill */
+.island.state-compact.transferring .c-transfer-pause-btn,
+.island.state-compact.transferring .c-transfer-cancel-btn {
+  width: 18px; height: 18px; margin-left: 0; border-radius: 50%; border: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+  background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.14); color: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.85);
+  transition: background 0.15s ease, transform 0.15s ease, color 0.15s ease;
+}
+.island.state-compact.transferring .c-transfer-pause-btn svg,
+.island.state-compact.transferring .c-transfer-cancel-btn svg { width: 8px; height: 8px; }
+.island.state-compact.transferring .c-transfer-pause-btn:hover { background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.28); color: var(--notch-fg, #fff); transform: none; }
+.island.state-compact.transferring .c-transfer-pause-btn.is-paused { background: rgba(255, 159, 10, 0.26); color: #ff9f0a; }
+.island.state-compact.transferring .c-transfer-pause-btn:active,
+.island.state-compact.transferring .c-transfer-cancel-btn:active { transform: scale(0.92); }
+.island.state-compact.transferring .c-transfer-cancel-btn:hover { background: rgba(255, 69, 58, 0.9); color: #fff; transform: none; }
 
 /* clipboard: tile for copied videos (no frame preview) */
 
