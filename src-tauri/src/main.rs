@@ -290,6 +290,7 @@ fn main() {
             bluetooth::bt_unpair,
             brightness::get_system_brightness,
             media::get_media_status,
+            media::get_media_timeline,
             media::seek_media,
             media::media_play_pause,
             media::media_next,

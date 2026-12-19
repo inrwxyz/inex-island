@@ -152,18 +152,30 @@ function choiceChipsHtml(opts: ChoiceOption[], curId: string, dataAttr: string, 
 
 function animCardPreviewHtml(id: string): string {
   if (id === 'bounce') {
-    return `<div class="ac-pv-stage"><span class="ac-pill top"></span><span class="ac-doc">PDF</span></div>`;
+    return `<div class="ac-pv-stage"><span class="ac-doc drop">PDF</span><span class="ac-pill bot"><i class="ac-dot blue"></i></span></div>`;
+  }
+  if (id === 'magnet') {
+    return `<div class="ac-pv-stage"><span class="ac-magnet-ring"></span><span class="ac-doc drop is-mag">SNAP</span><span class="ac-pill bot"><i class="ac-dot purple"></i></span></div>`;
+  }
+  if (id === 'ripple') {
+    return `<div class="ac-pv-stage"><span class="ac-ripple-ring r1"></span><span class="ac-ripple-ring r2"></span><span class="ac-pill bot"><i class="ac-dot cyan"></i></span></div>`;
   }
   if (id === 'radar') {
     return `<div class="ac-pv-stage"><span class="ac-radar r1"></span><span class="ac-radar r2"></span><span class="ac-pill mid"><i class="ac-dot cyan"></i><i class="ac-line"></i><i class="ac-dot green"></i></span></div>`;
+  }
+  if (id === 'aurora') {
+    return `<div class="ac-pv-stage"><span class="ac-aurora-ring"></span><span class="ac-pill mid aurora"><i class="ac-dot purple"></i><i class="ac-line"></i><i class="ac-dot cyan"></i></span></div>`;
   }
   if (id === 'notch') {
     return `<div class="ac-pv-stage"><span class="ac-pill top wide"><i class="ac-dot blue"></i><i class="ac-line"></i></span><span class="ac-doc sm">FILE</span></div>`;
   }
   if (id === 'trace') {
-    return `<div class="ac-pv-stage"><span class="ac-pill mid trace"><i class="ac-dot green"></i><i class="ac-line"></i></span></div>`;
+    return `<div class="ac-pv-stage"><span class="ac-pill mid trace"><i class="ac-dot amber"></i><i class="ac-line"></i></span></div>`;
   }
-  if (id === 'orbit' || id === 'vortex' || id === 'prism') {
+  if (id === 'pulse') {
+    return `<div class="ac-pv-stage"><span class="ac-pill mid"><span class="ac-pulse"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></span></div>`;
+  }
+  if (id === 'orbit' || id === 'vortex' || id === 'prism' || id === 'wave' || id === 'bloom') {
     return `<div class="ac-pv-stage"><span class="ac-pill mid voice ac-v-${id}"><i></i><i></i><i></i><i></i><i></i></span></div>`;
   }
   return `<div class="ac-pv-stage"><span class="ac-pill mid"><span class="ac-beam"><i></i></span></span></div>`;
@@ -389,15 +401,16 @@ function animationsPage(): string {
   const voiceId = getPath(S, 'animations.voice.id', 'orbit');
   const curVoice = VOICE_ANIM_OPTS.find((o) => o.id === voiceId) || VOICE_ANIM_OPTS[0];
 
+  const pvBtn = (key: string): string => `<button class="btn" type="button" data-pv-play="${key}">Preview</button>`;
   return pinnedPage(
     `<div class="lb">Preview</div>${pv('animStage')}`,
     `
     ${card([
-      row('Enable animations', '', sw('animations.enabled', true))
+      row('Enable animations<small>Master switch for island motion, file transfer FX, and voice visuals</small>', '', sw('animations.enabled', true))
     ])}
     <div class="lb g-anims">Companion</div>
     ${card([
-      row('Enable companion', '', `<span class="g-pet"><button class="btn" type="button" data-pv-play="anim-companion">Preview</button>${btn('comp-edit', UI.compEdit ? 'Done' : 'Edit')}</span>${sw('companion.enabled', false)}`),
+      row('Enable companion<small>Playful eyes that peek out of the notch while idle</small>', '', `<span class="g-pet">${pvBtn('anim-companion')}${btn('comp-edit', UI.compEdit ? 'Done' : 'Edit')}</span>${sw('companion.enabled', false)}`),
       row('Eye style', '', `<span class="val" id="skin-name">${skinName()}</span>${btn('skin-toggle', UI.skinOpen ? 'Close' : 'Choose')}`, 'g-pet g-compedit'),
       `<div class="g-pet g-compedit g-skin" style="padding:0 14px 12px">${skinGridHtml()}</div>`,
       row('Dots monogram', '', sw('companion.monogram', false), 'g-pet g-compedit'),
@@ -407,22 +420,22 @@ function animationsPage(): string {
     ], 'g-anims')}
     <div class="lb g-anims">Tray Drop</div>
     ${card([
-      row('Tray drop animation', '', `<span class="g-animtray"><span class="val" id="anim-cur-tray">${esc(curTray.label)}</span>${btn('tray-choose', UI.trayOpen ? 'Close' : 'Choose')}</span>${sw('animations.tray.enabled', true)}`),
+      row('Tray drop animation<small>Plays when dropping files into the Quick Tray</small>', '', `<span class="g-animtray"><span class="val" id="anim-cur-tray">${esc(curTray.label)}</span>${pvBtn('anim-tray')}${btn('tray-choose', UI.trayOpen ? 'Close' : 'Choose')}</span>${sw('animations.tray.enabled', true)}`),
       `<div class="g-animtray g-trayopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="tray">${animCardsHtml(TRAY_ANIM_OPTS, curTray.id, 'tray')}</div></div>`
     ], 'g-anims')}
     <div class="lb g-anims">File Receive</div>
     ${card([
-      row('File receive animation', '', `<span class="g-animrecv"><span class="val" id="anim-cur-receive">${esc(curRecv.label)}</span>${btn('recv-choose', UI.recvOpen ? 'Close' : 'Choose')}</span>${sw('animations.receive.enabled', true)}`),
+      row('File receive animation<small>Plays when another device sends files to this PC</small>', '', `<span class="g-animrecv"><span class="val" id="anim-cur-receive">${esc(curRecv.label)}</span>${pvBtn('anim-receive')}${btn('recv-choose', UI.recvOpen ? 'Close' : 'Choose')}</span>${sw('animations.receive.enabled', true)}`),
       `<div class="g-animrecv g-recvopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="receive">${animCardsHtml(RECEIVE_ANIM_OPTS, curRecv.id, 'receive')}</div></div>`
     ], 'g-anims')}
     <div class="lb g-anims">File Send / Share</div>
     ${card([
-      row('Send & share animation', '', `<span class="g-animsend"><span class="val" id="anim-cur-send">${esc(curSend.label)}</span>${btn('send-choose', UI.sendOpen ? 'Close' : 'Choose')}</span>${sw('animations.send.enabled', true)}`),
+      row('Send & share animation<small>Shows live progress while sending files from the island</small>', '', `<span class="g-animsend"><span class="val" id="anim-cur-send">${esc(curSend.label)}</span>${pvBtn('anim-send')}${btn('send-choose', UI.sendOpen ? 'Close' : 'Choose')}</span>${sw('animations.send.enabled', true)}`),
       `<div class="g-animsend g-sendopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="send">${animCardsHtml(SEND_ANIM_OPTS, curSend.id, 'send')}</div></div>`
     ], 'g-anims')}
     <div class="lb g-anims">Voice (Nexus)</div>
     ${card([
-      row('Voice & thinking animation', '', `<span class="g-animvoice"><span class="val" id="anim-cur-voice">${esc(curVoice.label)}</span>${btn('voice-choose', UI.voiceOpen ? 'Close' : 'Choose')}</span>${sw('animations.voice.enabled', true)}`),
+      row('Voice & thinking animation<small>5-band motion while listening and thinking in Nexus</small>', '', `<span class="g-animvoice"><span class="val" id="anim-cur-voice">${esc(curVoice.label)}</span>${pvBtn('anim-voice')}${btn('voice-choose', UI.voiceOpen ? 'Close' : 'Choose')}</span>${sw('animations.voice.enabled', true)}`),
       `<div class="g-animvoice g-voiceopen" style="padding:0 14px 12px"><div class="anim-opts" data-anim-cat="voice">${animCardsHtml(VOICE_ANIM_OPTS, curVoice.id, 'voice')}</div></div>`
     ], 'g-anims')}
   `

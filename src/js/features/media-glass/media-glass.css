@@ -30,9 +30,10 @@
   overflow: hidden;
   box-sizing: border-box;
   color: #fff;
-  background: rgba(14, 10, 24, .78);
-  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(14, 10, 24, .80);
+  border: 1px solid rgba(255, 255, 255, .16);
   border-top-width: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -1px 0 rgba(0, 0, 0, .24);
   font-family: inherit;
   user-select: none;
 }
@@ -78,7 +79,7 @@
 .mgl-bg.mgl-has-art .mgl-amb,
 .mgl-has-art .mgl-amb { opacity: 0; }
 .mgl-shade {
-  background: linear-gradient(180deg, rgba(8, 4, 16, .45) 0%, rgba(8, 4, 16, .20) 55%, rgba(8, 4, 16, .34) 100%);
+  background: linear-gradient(180deg, rgba(8, 4, 16, .42) 0%, rgba(8, 4, 16, .18) 54%, rgba(8, 4, 16, .36) 100%);
 }
 
 #view-audio.mgl-mode { color: #fff; }

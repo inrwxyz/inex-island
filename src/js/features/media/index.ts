@@ -19,6 +19,26 @@ export interface MediaStatus {
 
 let mediaBackendPos = 0;
 let mediaBackendTime = Date.now();
+let mediaTimelineDirty = false;
+
+export function markMediaTimelineDirty(): void {
+  mediaTimelineDirty = true;
+}
+
+export async function refreshMediaTimeline(force = false): Promise<void> {
+  if (!force && !mediaTimelineDirty && appState.currentView !== 'view-media') return;
+  if (!appState.cachedMedia) return;
+  mediaTimelineDirty = false;
+  const tl = await invokeTauri<{ position: number; duration: number } | null>('get_media_timeline');
+  if (!tl) return;
+  if (tl.duration > 0) appState.mediaDuration = tl.duration;
+  if (!appState.mediaSeeking && tl.position >= 0) {
+    mediaBackendPos = tl.position;
+    mediaBackendTime = Date.now();
+    appState.mediaProgressSec = tl.position;
+  }
+  renderMediaProgress();
+}
 
 export function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));

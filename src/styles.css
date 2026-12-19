@@ -192,12 +192,13 @@ body {
    when shrinking it undershoots the target size and bounces back, which showed as a jerk after the
    island had returned to its place. menu-closing is set by switchView() for the length of the shrink. */
 .island.state-compact.menu-closing {
-  border-color: transparent;
-  transition: width 0.5s var(--ease-close), height 0.5s var(--ease-close),
+  transition: width 0.46s var(--ease-close), height 0.46s var(--ease-close),
               transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-              border-radius 0.45s var(--ease-close), opacity 0.25s ease,
-              background 0.25s ease, top 0.4s var(--ease-close),
-              zoom 0.5s var(--ease-close);
+              border-radius 0.44s var(--ease-close), opacity 0.22s ease,
+              border-color 0.24s ease, background 0.25s ease, top 0.4s var(--ease-close);
+}
+.island.state-compact:not([data-style="floating"]).menu-closing {
+  border-color: transparent;
 }
 
 /* Floating Island Style: floats slightly below the screen top, always a fully round pill.
@@ -448,6 +449,7 @@ body {
   justify-content: normal;
   padding: 0 11px;
   cursor: pointer;
+  contain: layout style;
 }
 .c-left, .c-right {
   flex: 1 1 0;
@@ -626,9 +628,10 @@ body {
   justify-content: center;
   cursor: pointer;
   flex: none;
+  isolation: isolate;
 }
 .c-media-disc.glow {
-  box-shadow: 0 0 8px 1px var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.45));
+  box-shadow: 0 0 6px 0.5px var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.42));
 }
 .art-img {
   width: 100%;
@@ -2749,7 +2752,7 @@ body {
   box-shadow: none;
 }
 .island.state-compact.has-toast:not(.biometric-active):not(.bt-hud-active):not(.alarm-active):not(.anim-radar-card-open):not(.transferring):not(.incoming-open) .compact-bar {
-  padding: 0 10px; height: 100%; justify-content: center;
+  padding: 0 11px; height: 100%; justify-content: center;
 }
 .island.state-compact.has-toast .c-toast {
   max-width: 100%; min-width: 0; gap: 5px; font-size: 10.5px;
@@ -4201,7 +4204,8 @@ body {
   gap: 3px;
   animation: none;
   background: #000;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   border-radius: 14px;
 }
 #mx-weather-body .wg-head > span { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4717,9 +4721,116 @@ body {
   to { stroke-dashoffset: -100; }
 }
 
+/* Tray Magnetic Snap & Ripple Dock effects */
+.anim-magnet-doc {
+  background: linear-gradient(155deg, #ffffff, #d9d6ff);
+}
+.anim-magnet-doc::after {
+  background: #bf5af2;
+}
+.anim-magnet-doc .anim-doc-tag {
+  color: #8e5cf5;
+}
+.anim-magnet-halo {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #bf5af2;
+  box-shadow: 0 0 12px rgba(191, 90, 242, 0.55);
+}
+.anim-ripple-doc {
+  background: linear-gradient(155deg, #ffffff, #cff6ff);
+}
+.anim-ripple-doc::after {
+  background: #32ade6;
+}
+.anim-ripple-doc .anim-doc-tag {
+  color: #007aff;
+}
+.anim-dock-ripple {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.8px solid #64d2ff;
+  box-shadow: 0 0 10px rgba(100, 210, 255, 0.45);
+}
+
+/* Aurora Drop receive accents */
+.anim-aurora-ring {
+  overflow: visible;
+  transform-origin: 50% 0%;
+}
+.anim-rc-ico.is-aurora {
+  background: linear-gradient(145deg, #5ac8fa, #bf5af2);
+}
+.anim-rc-btn.accept.is-aurora {
+  background: linear-gradient(90deg, #0a84ff, #bf5af2);
+}
+.anim-fly-doc.is-aurora {
+  background: linear-gradient(155deg, #f7fbff, #e7d9ff);
+  color: #7c3aed;
+}
+.anim-fly-doc.is-aurora::before {
+  background: linear-gradient(135deg, #5ac8fa, #bf5af2);
+}
+
+/* Packet Stream send animation inside #c-transfer-anim */
+.island.anim-send-pulse .xfer-ring-wrap,
+.island.anim-send-pulse .xfer-text {
+  display: none;
+}
+.anim-pulse-ui {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
+}
+.anim-p-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+}
+.anim-p-cap {
+  flex: 1 1 0;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transform: scaleY(0.85);
+  transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+.anim-p-cap.is-lit {
+  background: linear-gradient(90deg, #5ac8fa, #bf5af2);
+  transform: scaleY(1);
+}
+.anim-p-cap.is-lead {
+  background: linear-gradient(90deg, #64d2ff, #ffffff);
+  animation: animPacketPulse 0.65s ease-in-out infinite;
+}
+.island.anim-pulse-done .anim-p-cap {
+  background: #30d158;
+  transform: scaleY(1);
+}
+@keyframes animPacketPulse {
+  0%, 100% { transform: scaleY(0.95); opacity: 0.72; }
+  50% { transform: scaleY(1.22); opacity: 1; }
+}
+.anim-p-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--notch-fg, #f5f5f7);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-b-sheen,
-  .anim-trace-pulse {
+  .anim-trace-pulse,
+  .anim-p-cap.is-lead {
     animation: none;
   }
 }
@@ -4788,6 +4899,7 @@ body {
   height: 12px;
   cursor: pointer;
   flex: none;
+  contain: layout style paint;
 }
 
 .c-equalizer span {
@@ -4797,8 +4909,6 @@ body {
   height: 100%;
   transform: scaleY(0.167);
   transform-origin: 50% 100%;
-  will-change: transform;
-  transition: transform 0.08s linear;
 }
 
 .island.state-compact:not(:hover) #c-eq.quiet {
@@ -4853,9 +4963,10 @@ body {
   overflow: hidden;
   box-sizing: border-box;
   color: #fff;
-  background: rgba(14, 10, 24, .78);
-  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(14, 10, 24, .80);
+  border: 1px solid rgba(255, 255, 255, .16);
   border-top-width: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -1px 0 rgba(0, 0, 0, .24);
   font-family: inherit;
   user-select: none;
 }
@@ -4901,7 +5012,7 @@ body {
 .mgl-bg.mgl-has-art .mgl-amb,
 .mgl-has-art .mgl-amb { opacity: 0; }
 .mgl-shade {
-  background: linear-gradient(180deg, rgba(8, 4, 16, .45) 0%, rgba(8, 4, 16, .20) 55%, rgba(8, 4, 16, .34) 100%);
+  background: linear-gradient(180deg, rgba(8, 4, 16, .42) 0%, rgba(8, 4, 16, .18) 54%, rgba(8, 4, 16, .36) 100%);
 }
 
 #view-audio.mgl-mode { color: #fff; }

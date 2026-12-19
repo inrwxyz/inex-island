@@ -23,7 +23,7 @@ import {
 import { closeDeckTrayPane, updateTrayUI, openTrayView, escHtml } from '../tray/index.js';
 import { closeClipboardView } from '../clipboard/index.js';
 import { syncDropRail, updateDropTile, dropTileClick } from '../file-transfer/index.js';
-import { syncMediaTick, renderMediaProgress } from '../media/index.js';
+import { syncMediaTick, renderMediaProgress, refreshMediaTimeline } from '../media/index.js';
 import { eqKick } from '../equalizer/index.js';
 import { syncDeckWeatherUI, getActiveWeatherIcon, weather, wxdCloseDeck } from '../weather/index.js';
 import { refreshBtCaption, compactIslandSize } from '../bluetooth/index.js';
@@ -204,6 +204,9 @@ export function switchView(viewId: string, stateClass: string, winWidth: number,
     if (!appState.transferring && !appState.incomingOpen) {
       invokeTauri('wifi_backend', { on: false }).catch(() => {});
     }
+    if (SET.overlays?.btBattery === false) {
+      invokeTauri('bt_backend', { on: false }).catch(() => {});
+    }
   }
 
   const isFloating = SET.notch && SET.notch.style === 'floating';
@@ -320,6 +323,7 @@ export function openMedia(): void {
   switchView('view-media', 'state-media', 316, appState.volOpen ? MEDIA_H_VOL : MEDIA_H);
   if (island) island.classList.toggle('vol-open', appState.volOpen);
   renderMediaProgress();
+  void refreshMediaTimeline();
   syncMediaAppVolume();
   invokeTauri<number | null>('get_system_volume').then((v) => {
     if (typeof v === 'number') setVolumeUI(v);

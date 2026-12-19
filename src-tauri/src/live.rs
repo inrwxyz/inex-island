@@ -15,6 +15,23 @@ use tauri::Emitter;
 static RADIO_WIFI: AtomicI8 = AtomicI8::new(-1); // -1 unknown, 0 off, 1 on
 static RADIO_BT: AtomicI8 = AtomicI8::new(-1);
 static RADIO_AT: AtomicU64 = AtomicU64::new(0); // unix seconds of the last known state
+#[cfg(target_os = "windows")]
+static LAST_TIMELINE_EMIT_MS: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(target_os = "windows")]
+fn should_emit_timeline_now() -> bool {
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let prev = LAST_TIMELINE_EMIT_MS.load(Ordering::Relaxed);
+    if now_ms.saturating_sub(prev) < 500 {
+        return false;
+    }
+    LAST_TIMELINE_EMIT_MS
+        .compare_exchange(prev, now_ms, Ordering::Relaxed, Ordering::Relaxed)
+        .is_ok()
+}
 // Is there such an ADAPTER in the PC at all (dongle plugged in / built-in card present)?  -1 unknown, 0 none, 1 yes.
 static PRESENT_WIFI: AtomicI8 = AtomicI8::new(-1);
 static PRESENT_BT: AtomicI8 = AtomicI8::new(-1);
@@ -269,7 +286,9 @@ fn hook_session(
     let c = app.clone();
     let tl = s
         .TimelinePropertiesChanged(&TypedEventHandler::new(move |_, _| {
-            let _ = c.emit("media-timeline-changed", ());
+            if should_emit_timeline_now() {
+                let _ = c.emit("media-timeline-changed", ());
+            }
             Ok(())
         }))
         .ok();

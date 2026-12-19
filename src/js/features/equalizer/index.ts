@@ -14,11 +14,20 @@ let lastFrequencies: number[] = [0.18, 0.18, 0.18, 0.18, 0.18];
 const currentHeightsC = [2, 2, 2, 2, 2];
 const currentHeightsM = [2, 2, 2, 2, 2];
 let eqRaf: number | ReturnType<typeof setTimeout> = 0;
+let eqRafKind: 'raf' | 'timeout' | null = null;
 let eqQuietCount = 0;
 let lastVisualizerActive: boolean | null = null;
-const EQ_FRAME_MS = 33;
+const EQ_FRAME_MS = 40;
 const EQ_H_COMPACT = 12; // 2px rest + 10px range
 const EQ_H_MEDIA = 20; // 2px rest + 18px range
+
+function cancelEqLoop(): void {
+  if (!eqRaf) return;
+  if (eqRafKind === 'raf') cancelAnimationFrame(eqRaf as number);
+  else clearTimeout(eqRaf as ReturnType<typeof setTimeout>);
+  eqRaf = 0;
+  eqRafKind = null;
+}
 
 function eqStep(
   bars: EqBarElement[],
@@ -31,6 +40,7 @@ function eqStep(
   eqSync: boolean
 ): boolean {
   let moving = false;
+  const directAudio = isPlaying && eqSync;
   bars.forEach((bar, i) => {
     let target = 2;
     if (isPlaying) {
@@ -43,12 +53,17 @@ function eqStep(
         target = 2 + (0.55 + 0.35 * Math.sin(now / 260 + i * 1.5)) * range;
       }
     }
-    const d = target - heights[i];
-    if (Math.abs(d) < 0.05) {
+    if (directAudio) {
+      // visualizer.rs already applies smooth attack/release at 40ms cadence; apply directly per audio frame
       heights[i] = target;
     } else {
-      heights[i] += d * 0.7;
-      moving = true;
+      const d = target - heights[i];
+      if (Math.abs(d) < 0.08) {
+        heights[i] = target;
+      } else {
+        heights[i] += d * 0.65;
+        moving = true;
+      }
     }
     const sc = (heights[i] / H).toFixed(3);
     if (bar._sc !== sc) {
@@ -61,12 +76,16 @@ function eqStep(
 
 function eqDraw(): void {
   eqRaf = 0;
+  eqRafKind = null;
   if (document.hidden || island?.classList.contains('smart-hidden') || island?.classList.contains('intro-pre')) return;
   const view = appState.currentView;
   if (view !== 'view-compact' && view !== 'view-media') return;
 
   const SET = loadSettings();
   if (view === 'view-media' && SET.notch?.mediaCard !== 'classic') return;
+  const eqCompact = $('c-eq');
+  if (view === 'view-compact' && eqCompact?.classList.contains('quiet') && !island?.matches(':hover')) return;
+
   const sens = (SET.notch?.eqSensitivity || 100) / 100;
   const isPlaying = appState.mediaPlaying;
   const now = performance.now();
@@ -82,11 +101,14 @@ function eqDraw(): void {
   const animating = isPlaying && !eqSync && (view === 'view-compact' || view === 'view-media');
   if (moving || animating) {
     eqRaf = setTimeout(eqDraw, EQ_FRAME_MS);
+    eqRafKind = 'timeout';
   }
 }
 
 export function eqKick(): void {
-  if (!eqRaf) eqRaf = requestAnimationFrame(eqDraw);
+  if (eqRaf) return;
+  eqRaf = requestAnimationFrame(eqDraw);
+  eqRafKind = 'raf';
 }
 
 export interface VisualizerWantedInput {
@@ -139,6 +161,7 @@ export function syncEq(): void {
     });
   }
   if (!active) {
+    cancelEqLoop();
     lastFrequencies = [0.18, 0.18, 0.18, 0.18, 0.18];
     eqQuietCount = 0;
   }

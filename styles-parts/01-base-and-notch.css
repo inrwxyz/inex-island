@@ -191,12 +191,13 @@ body {
    when shrinking it undershoots the target size and bounces back, which showed as a jerk after the
    island had returned to its place. menu-closing is set by switchView() for the length of the shrink. */
 .island.state-compact.menu-closing {
-  border-color: transparent;
-  transition: width 0.5s var(--ease-close), height 0.5s var(--ease-close),
+  transition: width 0.46s var(--ease-close), height 0.46s var(--ease-close),
               transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-              border-radius 0.45s var(--ease-close), opacity 0.25s ease,
-              background 0.25s ease, top 0.4s var(--ease-close),
-              zoom 0.5s var(--ease-close);
+              border-radius 0.44s var(--ease-close), opacity 0.22s ease,
+              border-color 0.24s ease, background 0.25s ease, top 0.4s var(--ease-close);
+}
+.island.state-compact:not([data-style="floating"]).menu-closing {
+  border-color: transparent;
 }
 
 /* Floating Island Style: floats slightly below the screen top, always a fully round pill.
@@ -447,6 +448,7 @@ body {
   justify-content: normal;
   padding: 0 11px;
   cursor: pointer;
+  contain: layout style;
 }
 .c-left, .c-right {
   flex: 1 1 0;
@@ -625,9 +627,10 @@ body {
   justify-content: center;
   cursor: pointer;
   flex: none;
+  isolation: isolate;
 }
 .c-media-disc.glow {
-  box-shadow: 0 0 8px 1px var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.45));
+  box-shadow: 0 0 6px 0.5px var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.42));
 }
 .art-img {
   width: 100%;

@@ -4,6 +4,7 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, WebviewWindow};
 
 static LOW_MEM_ACTIVE: AtomicBool = AtomicBool::new(false);
 static VIEW_COMPACT: AtomicBool = AtomicBool::new(true);
+static LAST_TRIM_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static ISLAND_HIDDEN: AtomicBool = AtomicBool::new(false);
 const PREWARM_HALO_PX: f64 = 24.0;
 
@@ -216,9 +217,9 @@ pub(crate) fn halo_margin_px(scale: f64) -> f64 {
 }
 
 #[cfg(target_os = "windows")]
-pub fn set_webview_low_memory(window: &WebviewWindow, low: bool) {
+pub fn set_webview_low_memory(window: &WebviewWindow, low: bool) -> bool {
     if LOW_MEM_ACTIVE.swap(low, Ordering::AcqRel) == low {
-        return;
+        return false;
     }
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
@@ -237,18 +238,37 @@ pub fn set_webview_low_memory(window: &WebviewWindow, low: bool) {
             }
         }
     });
+    true
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn set_webview_low_memory(_window: &WebviewWindow, _low: bool) {}
+pub fn set_webview_low_memory(_window: &WebviewWindow, _low: bool) -> bool {
+    LOW_MEM_ACTIVE.swap(_low, Ordering::AcqRel) != _low
+}
+
+fn should_trim_working_set(now_secs: u64) -> bool {
+    let prev = LAST_TRIM_SECS.load(Ordering::Relaxed);
+    if now_secs.saturating_sub(prev) < 30 {
+        return false;
+    }
+    LAST_TRIM_SECS
+        .compare_exchange(prev, now_secs, Ordering::Relaxed, Ordering::Relaxed)
+        .is_ok()
+}
 
 #[tauri::command]
 pub fn set_idle_memory_mode(window: WebviewWindow, low: bool) {
     VIEW_COMPACT.store(low, Ordering::Release);
     let next_low = desired_low_memory(low, false);
-    set_webview_low_memory(&window, next_low);
-    if next_low {
-        trim_working_set();
+    let changed = set_webview_low_memory(&window, next_low);
+    if changed && next_low {
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if should_trim_working_set(now_secs) {
+            trim_working_set();
+        }
     }
 }
 

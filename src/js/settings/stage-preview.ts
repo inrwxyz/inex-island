@@ -40,17 +40,19 @@ function activeSkin(): SkinTuple {
 function previewTraceHtml(st: string): string {
   const isFloat = st === 'floating';
   const w = 220;
-  const h = isFloat ? 37 : 40;
-  const r = isFloat ? 18.5 : 13;
-  const vbW = w + 6;
-  const vbH = h + 6;
+  const h = 31;
+  const r = isFloat ? 15.5 : 12;
+  const pad = 3;
+  const vbW = w + pad * 2;
+  const vbH = h + pad * 2;
   const d = isFloat
-    ? `M ${3 + w / 2},3 H ${3 + w - r} A ${r} ${r} 0 0 1 ${3 + w},${3 + r} V ${3 + h - r} A ${r} ${r} 0 0 1 ${3 + w - r},${3 + h} H ${3 + r} A ${r} ${r} 0 0 1 3,${3 + h - r} V ${3 + r} A ${r} ${r} 0 0 1 ${3 + r},3 Z`
-    : `M 3,1 V ${3 + h - r} Q 3,${3 + h} ${3 + r},${3 + h} H ${3 + w - r} Q ${3 + w},${3 + h} ${3 + w},${3 + h - r} V 1`;
+    ? `M ${pad + w / 2},${pad} H ${pad + w - r} A ${r} ${r} 0 0 1 ${pad + w},${pad + r} V ${pad + h - r} A ${r} ${r} 0 0 1 ${pad + w - r},${pad + h} H ${pad + r} A ${r} ${r} 0 0 1 ${pad},${pad + h - r} V ${pad + r} A ${r} ${r} 0 0 1 ${pad + r},${pad} Z`
+    : `M ${pad},1 V ${pad + h - r} Q ${pad},${pad + h} ${pad + r},${pad + h} H ${pad + w - r} Q ${pad + w},${pad + h} ${pad + w},${pad + h - r} V 1`;
   return `<svg class="pv-trace-svg" width="${vbW}" height="${vbH}" viewBox="0 0 ${vbW} ${vbH}" aria-hidden="true">` +
     `<defs><linearGradient id="pv-tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff9f0a"/><stop offset="0.5" stop-color="#ff375f"/><stop offset="1" stop-color="#bf5af2"/></linearGradient></defs>` +
-    `<path d="${d}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2" pathLength="100"/>` +
-    `<path class="pv-trace-fg" d="${d}" fill="none" stroke="url(#pv-tg)" stroke-width="2.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>` +
+    `<path d="${d}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" pathLength="100"/>` +
+    `<path class="pv-trace-fg" d="${d}" fill="none" stroke="url(#pv-tg)" stroke-width="2.8" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>` +
+    `<path class="pv-trace-pulse" d="${d}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" pathLength="100" stroke-dasharray="18 82"/>` +
   `</svg>`;
 }
 
@@ -69,7 +71,11 @@ export function playStagePreview(kind: string | undefined): void {
     const t = setTimeout(() => {
       if (_playToken !== tok) return;
       delete host.dataset.pvBusy;
-      host.innerHTML = stage(pill(clockText(), '', 156, true));
+      if (isAnim) {
+        host.innerHTML = stage(`${pill(clockText(), '', 156, true)}<span class="pv-stage-hint">Pick a style or click Preview to watch it live</span>`, 'pv-anim-stage');
+      } else {
+        host.innerHTML = stage(pill(clockText(), '', 156, true));
+      }
     }, delayMs);
     _activeTimer.push(t);
   };
@@ -130,11 +136,23 @@ export function playStagePreview(kind: string | undefined): void {
   }
 
   if (kind === 'anim-tray') {
+    const trayId = getPath<string>(S, 'animations.tray.id', 'bounce');
+    const fxHtml = trayId === 'magnet'
+      ? '<span class="pv-tray-halo is-magnet"></span>'
+      : trayId === 'ripple'
+        ? '<span class="pv-tray-halo is-ripple r1"></span><span class="pv-tray-halo is-ripple r2"></span>'
+        : '';
+    const docTag = trayId === 'magnet' ? 'SNAP' : trayId === 'ripple' ? 'DOCK' : 'PDF';
+    const tileHtml = `<span class="pv-tray-slot"><span class="pv-tray-tile">${ic('file-text')}<span>Report.pdf</span></span></span>`;
     host.innerHTML = stage(
-      `<div class="pv-drop-wrap">${pill(clockText(), '', 156, false)}<span class="pv-drop-doc d1">PDF</span><span class="pv-drop-doc d2">IMG</span></div>`,
-      'pv-playing pv-drop-stage'
+      `<div class="pv-tray-wrap is-${trayId}">` +
+        `<span class="pv-tray-doc is-${trayId}">${docTag}</span>` +
+        `${fxHtml}` +
+        `${pill(tileHtml, `pv-tray-pill is-${trayId}`, 172, false)}` +
+      `</div>`,
+      'pv-playing pv-tray-stage'
     );
-    restore(1450);
+    restore(1750);
     return;
   }
 
@@ -153,7 +171,10 @@ export function playStagePreview(kind: string | undefined): void {
       restore(2700);
       return;
     }
-    const ringCls = st === 'floating' ? 'pv-radar-ring is-floating' : 'pv-radar-ring is-bezel';
+    const isAurora = recvId === 'aurora';
+    const ringCls = isAurora
+      ? (st === 'floating' ? 'pv-radar-ring is-floating is-aurora' : 'pv-radar-ring is-bezel is-aurora')
+      : (st === 'floating' ? 'pv-radar-ring is-floating' : 'pv-radar-ring is-bezel');
     host.innerHTML = stage(
       `<div class="pv-recv-wrap">${pill(clockText(), '', 156, false)}<span class="${ringCls} r1"></span><span class="${ringCls} r2"></span></div>`,
       'pv-playing pv-recv-stage'
@@ -161,22 +182,22 @@ export function playStagePreview(kind: string | undefined): void {
     const tCard = setTimeout(() => {
       if (_playToken !== tok) return;
       host.innerHTML = stage(
-        `<div class="pill ${st} pv-rcard" style="${pillStyle()};width:228px">` +
+        `<div class="pill ${st} pv-rcard${isAurora ? ' is-aurora' : ''}" style="${pillStyle()};width:228px">` +
           `<div class="pv-rcard-top"><i class="ti ti-file-text"></i><div><b>Report_final.pdf</b><small>14.2 MB</small></div></div>` +
           `<div class="pv-rcard-btns"><span class="d">Decline</span><span class="a">Accept</span></div>` +
         `</div>`,
         'pv-playing'
       );
-    }, 850);
+    }, 820);
     const tDrop = setTimeout(() => {
       if (_playToken !== tok) return;
       host.innerHTML = stage(
-        `<div class="pv-drop-wrap">${pill(clockText(), '', 156, false)}<span class="pv-drop-doc d1">PDF</span><span class="pv-drop-doc d2">PDF</span></div>`,
+        `<div class="pv-drop-wrap">${pill(clockText(), '', 156, false)}<span class="pv-drop-doc${isAurora ? ' is-aurora' : ''} d1">PDF</span><span class="pv-drop-doc${isAurora ? ' is-aurora' : ''} d2">PDF</span></div>`,
         'pv-playing pv-drop-stage'
       );
-    }, 1850);
+    }, 1820);
     _activeTimer.push(tCard, tDrop);
-    restore(3300);
+    restore(3250);
     return;
   }
 
@@ -185,8 +206,11 @@ export function playStagePreview(kind: string | undefined): void {
     if (sendId === 'trace') {
       const inner = `<span class="hd-l">${ic('arrow-up-right', 'hd-ic tone-w')}<span class="hd-t"><b>Sending files...</b><small class="pv-send-pct">0%</small></span></span>`;
       host.innerHTML = stage(`<div class="pv-trace-wrap">${pill(inner, 'hud', 220)}${previewTraceHtml(st)}</div>`, 'pv-playing');
+    } else if (sendId === 'pulse') {
+      const inner = `<div class="pv-pulse-row"><span class="pv-pulse-caps"><i></i><i></i><i></i><i></i><i></i></span><em class="pv-send-pct">0%</em></div>`;
+      host.innerHTML = stage(`<div class="pv-anim-play">${pill(inner, 'hud', 220)}</div>`, 'pv-playing');
     } else {
-      const inner = `<div class="pv-beam-row"><i class="ti ti-file"></i><span class="pv-beam-track"><b class="pv-beam-fill"></b></span><i class="ti ti-device-desktop"></i><em class="pv-send-pct">0%</em></div>`;
+      const inner = `<div class="pv-beam-row"><i class="ti ti-file"></i><span class="pv-beam-track"><b class="pv-beam-fill"></b><u class="pv-beam-sheen"></u></span><i class="ti ti-device-desktop is-dst"></i><em class="pv-send-pct">0%</em></div>`;
       host.innerHTML = stage(`<div class="pv-anim-play">${pill(inner, 'hud', 220)}</div>`, 'pv-playing');
     }
     let pct = 0;
@@ -199,15 +223,29 @@ export function playStagePreview(kind: string | undefined): void {
       const pctEl = host.querySelector('.pv-send-pct');
       if (pctEl) pctEl.textContent = `${pct}%`;
       const beamEl = host.querySelector<HTMLElement>('.pv-beam-fill');
-      if (beamEl) beamEl.style.transform = `scaleX(${(pct / 100).toFixed(3)})`;
+      if (beamEl) {
+        beamEl.style.transform = `scaleX(${(pct / 100).toFixed(3)})`;
+        if (pct >= 100) beamEl.classList.add('is-done');
+      }
       const traceFg = host.querySelector<SVGPathElement>('.pv-trace-fg');
       if (traceFg) {
         traceFg.style.strokeDashoffset = String(Math.max(0, 100 - pct));
-        if (pct >= 100) traceFg.setAttribute('stroke', '#30d158');
+        if (pct >= 100) {
+          traceFg.setAttribute('stroke', '#30d158');
+          host.querySelector('.pv-trace-pulse')?.classList.add('is-done');
+        }
+      }
+      const caps = host.querySelectorAll<HTMLElement>('.pv-pulse-caps i');
+      if (caps.length) {
+        const lit = Math.ceil((pct / 100) * caps.length);
+        caps.forEach((cap, idx) => {
+          cap.classList.toggle('is-lit', idx < lit);
+          cap.classList.toggle('is-done', pct >= 100);
+        });
       }
       if (pct >= 100) {
         clearInterval(iv);
-        restore(700);
+        restore(760);
       }
     }, 150);
     _activeTimer.push(iv);

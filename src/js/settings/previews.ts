@@ -96,7 +96,7 @@ const PV: Record<string, () => string> = {
     return stage(pill(on ? skinGlyph() : clockText(), '', 156, true));
   },
   animStage() {
-    return stage(pill(clockText(), '', 156, true));
+    return stage(`${pill(clockText(), '', 156, true)}<span class="pv-stage-hint">Pick a style or click Preview to watch it live</span>`, 'pv-anim-stage');
   },
   notifStage() {
     return stage(pill(clockText(), '', 156, true));

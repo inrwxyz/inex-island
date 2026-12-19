@@ -77,7 +77,6 @@ export function showToast(kind: string, text: string, ms?: number): boolean {
     appState.toast = false;
     renderCenter();
     updateClocks();
-    void refreshMedia();
     bus.emit('smart:sync');
   }, duration);
   return true;

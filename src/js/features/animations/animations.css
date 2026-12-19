@@ -318,9 +318,116 @@
   to { stroke-dashoffset: -100; }
 }
 
+/* Tray Magnetic Snap & Ripple Dock effects */
+.anim-magnet-doc {
+  background: linear-gradient(155deg, #ffffff, #d9d6ff);
+}
+.anim-magnet-doc::after {
+  background: #bf5af2;
+}
+.anim-magnet-doc .anim-doc-tag {
+  color: #8e5cf5;
+}
+.anim-magnet-halo {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #bf5af2;
+  box-shadow: 0 0 12px rgba(191, 90, 242, 0.55);
+}
+.anim-ripple-doc {
+  background: linear-gradient(155deg, #ffffff, #cff6ff);
+}
+.anim-ripple-doc::after {
+  background: #32ade6;
+}
+.anim-ripple-doc .anim-doc-tag {
+  color: #007aff;
+}
+.anim-dock-ripple {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.8px solid #64d2ff;
+  box-shadow: 0 0 10px rgba(100, 210, 255, 0.45);
+}
+
+/* Aurora Drop receive accents */
+.anim-aurora-ring {
+  overflow: visible;
+  transform-origin: 50% 0%;
+}
+.anim-rc-ico.is-aurora {
+  background: linear-gradient(145deg, #5ac8fa, #bf5af2);
+}
+.anim-rc-btn.accept.is-aurora {
+  background: linear-gradient(90deg, #0a84ff, #bf5af2);
+}
+.anim-fly-doc.is-aurora {
+  background: linear-gradient(155deg, #f7fbff, #e7d9ff);
+  color: #7c3aed;
+}
+.anim-fly-doc.is-aurora::before {
+  background: linear-gradient(135deg, #5ac8fa, #bf5af2);
+}
+
+/* Packet Stream send animation inside #c-transfer-anim */
+.island.anim-send-pulse .xfer-ring-wrap,
+.island.anim-send-pulse .xfer-text {
+  display: none;
+}
+.anim-pulse-ui {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
+}
+.anim-p-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+}
+.anim-p-cap {
+  flex: 1 1 0;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transform: scaleY(0.85);
+  transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+.anim-p-cap.is-lit {
+  background: linear-gradient(90deg, #5ac8fa, #bf5af2);
+  transform: scaleY(1);
+}
+.anim-p-cap.is-lead {
+  background: linear-gradient(90deg, #64d2ff, #ffffff);
+  animation: animPacketPulse 0.65s ease-in-out infinite;
+}
+.island.anim-pulse-done .anim-p-cap {
+  background: #30d158;
+  transform: scaleY(1);
+}
+@keyframes animPacketPulse {
+  0%, 100% { transform: scaleY(0.95); opacity: 0.72; }
+  50% { transform: scaleY(1.22); opacity: 1; }
+}
+.anim-p-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--notch-fg, #f5f5f7);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-b-sheen,
-  .anim-trace-pulse {
+  .anim-trace-pulse,
+  .anim-p-cap.is-lead {
     animation: none;
   }
 }

@@ -152,10 +152,16 @@ export function load(): InexSettings {
           base.deckMenu = { ...base.deckMenu, ...saved.macMenu } as InexSettings['deckMenu'];
         }
       }
-      if (base.animations && base.animations.receive && !['radar', 'notch'].includes(base.animations.receive.id)) {
+      if (base.animations && base.animations.tray && !['bounce', 'magnet', 'ripple'].includes(base.animations.tray.id)) {
+        base.animations.tray.id = 'bounce';
+      }
+      if (base.animations && base.animations.receive && !['radar', 'notch', 'aurora'].includes(base.animations.receive.id)) {
         base.animations.receive.id = 'radar';
       }
-      if (base.animations && base.animations.voice && !['orbit', 'vortex', 'prism'].includes(base.animations.voice.id)) {
+      if (base.animations && base.animations.send && !['beam', 'trace', 'pulse'].includes(base.animations.send.id)) {
+        base.animations.send.id = 'beam';
+      }
+      if (base.animations && base.animations.voice && !['orbit', 'vortex', 'prism', 'wave', 'bloom'].includes(base.animations.voice.id)) {
         base.animations.voice.id = 'orbit';
       }
     }

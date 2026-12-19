@@ -1,12 +1,12 @@
-// Modular 5-Band Nexus Voice Animation: 3 selectable styles with seamless Listening -> Thinking morph.
+// Modular 5-Band Nexus Voice Animation: 5 selectable styles with seamless Listening -> Thinking morph.
 import { loadSettings } from '../../../core/settings.js';
 import { prefersReducedMotion } from '../engine.js';
 import type { AnimationModule } from '../registry.js';
 
-export type VoiceAnimStyle = 'orbit' | 'vortex' | 'prism';
+export type VoiceAnimStyle = 'orbit' | 'vortex' | 'prism' | 'wave' | 'bloom';
 export type VoiceAnimMode = 'wake' | 'thinking';
 
-export const VOICE_STYLE_IDS: readonly VoiceAnimStyle[] = ['orbit', 'vortex', 'prism'];
+export const VOICE_STYLE_IDS: readonly VoiceAnimStyle[] = ['orbit', 'vortex', 'prism', 'wave', 'bloom'];
 
 const ENVELOPE = [0.46, 0.78, 1.0, 0.78, 0.46] as const;
 const PHASES = [0.0, 1.15, 2.3, 3.45, 4.6] as const;
@@ -32,10 +32,24 @@ export const voicePrism: AnimationModule = {
   desc: 'Spring-bounce bars pivot into a 5-blade turbine spin'
 };
 
+export const voiceWave: AnimationModule = {
+  id: 'wave',
+  category: 'voice',
+  label: 'Harmonic Wave',
+  desc: 'Fluid cyan-indigo bars ripple in sync, then glide into a breathing harmonic arc'
+};
+
+export const voiceBloom: AnimationModule = {
+  id: 'bloom',
+  category: 'voice',
+  label: 'Petal Bloom',
+  desc: 'Luminous bars bounce symmetrically, then open into a blooming 5-petal rosette'
+};
+
 export function resolveVoiceStyle(id?: string): VoiceAnimStyle {
-  if (id === 'orbit' || id === 'vortex' || id === 'prism') return id;
+  if (id === 'orbit' || id === 'vortex' || id === 'prism' || id === 'wave' || id === 'bloom') return id;
   const cfg = loadSettings()?.animations?.voice?.id;
-  if (cfg === 'vortex' || cfg === 'prism') return cfg;
+  if (cfg === 'vortex' || cfg === 'prism' || cfg === 'wave' || cfg === 'bloom') return cfg;
   return 'orbit';
 }
 
@@ -135,6 +149,40 @@ function computeBandFrame(
       ? `0 0 ${Math.round(6 + 7 * chase)}px rgba(155, 130, 255, ${(0.35 + 0.45 * chase).toFixed(2)})`
       : '0 0 8px rgba(90, 200, 250, 0.36)';
     return { w, h, x, y, rot, scale: 1, op: lerp(1, 0.48 + 0.52 * chase, m), bg, glow };
+  }
+
+  if (style === 'wave') {
+    const w = lerp(4.2, 4.8, m);
+    const thinkWave = Math.sin(t * 4.8 - i * 0.82);
+    const h = lerp(barH, 7.0 + 4.4 * (0.5 + 0.5 * thinkWave), m);
+    const arcY = thinkWave * 7.2;
+    const x = lerp(barX, (i - 2) * 7.2, m);
+    const y = lerp(barY, arcY, m);
+    const rot = lerp(0, thinkWave * 14, m);
+    const chase = 0.5 + 0.5 * thinkWave;
+    const bg = 'linear-gradient(180deg, #64d2ff 0%, #5e5ce6 100%)';
+    const glow = m > 0.45
+      ? `0 0 ${Math.round(6 + 6 * chase)}px rgba(94, 92, 230, ${(0.36 + 0.44 * chase).toFixed(2)})`
+      : '0 0 8px rgba(100, 210, 255, 0.38)';
+    return { w, h, x, y, rot, scale: lerp(1, 0.92 + 0.16 * chase, m), op: lerp(1, 0.56 + 0.44 * chase, m), bg, glow };
+  }
+
+  if (style === 'bloom') {
+    const w = lerp(4.4, 5.4, m);
+    const petalPulse = 0.5 + 0.5 * Math.sin(t * 4.2 - i * 1.256);
+    const h = lerp(barH, 10.8 + 2.4 * petalPulse, m);
+    const r = (9.2 + 2.6 * petalPulse) * m;
+    const slowTheta = ((baseDeg + spinAngle * 0.55) * Math.PI) / 180;
+    const x = lerp(barX, Math.cos(slowTheta) * r, m);
+    const y = lerp(barY, Math.sin(slowTheta) * r, m);
+    const rot = lerp(0, baseDeg + spinAngle * 0.55 + 90, m);
+    const bg = m > 0.45
+      ? 'linear-gradient(180deg, #ff7eb3 0%, #bf5af2 55%, #64d2ff 100%)'
+      : 'linear-gradient(180deg, #ff9f0a 0%, #ff375f 55%, #bf5af2 100%)';
+    const glow = m > 0.45
+      ? `0 0 ${Math.round(6 + 7 * petalPulse)}px rgba(191, 90, 242, ${(0.38 + 0.42 * petalPulse).toFixed(2)})`
+      : '0 0 8px rgba(255, 55, 95, 0.36)';
+    return { w, h, x, y, rot, scale: lerp(1, 0.88 + 0.22 * petalPulse, m), op: lerp(1, 0.52 + 0.48 * petalPulse, m), bg, glow };
   }
 
   const w = lerp(4.2, 3.8, m);

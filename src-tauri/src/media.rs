@@ -11,6 +11,13 @@ pub struct MediaInfo {
     pub updated_at: u64,
 }
 
+#[derive(Serialize, Clone)]
+pub struct MediaTimeline {
+    pub position: f64,
+    pub duration: f64,
+    pub updated_at: u64,
+}
+
 // 1. Real Windows Media Status (Universal Media Detection across all Windows players)
 #[cfg(target_os = "windows")]
 fn is_self_media_session(s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession) -> bool {
@@ -123,6 +130,52 @@ fn visible_window_titles() -> Vec<String> {
     titles
 }
 
+#[allow(dead_code)]
+pub(crate) fn detect_browser_source_from_titles(base: &str, title: &str, windows: &[String]) -> Option<String> {
+    let title_low = title.trim().to_ascii_lowercase();
+    let snippet: String = title_low.chars().take(18).collect();
+    let snippet = snippet.trim();
+
+    if snippet.len() >= 4 {
+        for wt in windows {
+            let wl = wt.to_ascii_lowercase();
+            if wl.contains(snippet) {
+                if wl.contains("youtube music") {
+                    return Some("YouTube Music".to_string());
+                }
+                if wl.contains("youtube") {
+                    return Some("YouTube".to_string());
+                }
+                if wl.contains("spotify") {
+                    return Some("Spotify".to_string());
+                }
+            }
+        }
+    }
+
+    let browser_hint = match base {
+        "Chrome" => "chrome",
+        "Edge" => "edge",
+        "Firefox" => "firefox",
+        "Brave" => "brave",
+        "Opera" => "opera",
+        _ => "",
+    };
+    for wt in windows {
+        let wl = wt.to_ascii_lowercase();
+        if !browser_hint.is_empty() && !wl.contains(browser_hint) && !wl.ends_with("youtube") {
+            continue;
+        }
+        if wl.contains("youtube music") {
+            return Some("YouTube Music".to_string());
+        }
+        if wl.contains(" - youtube") || wl.starts_with("youtube - ") || wl == "youtube" || wl.contains("youtube shorts") {
+            return Some("YouTube".to_string());
+        }
+    }
+    None
+}
+
 #[cfg(target_os = "windows")]
 fn resolve_media_source(app_id: &str, title: &str, artist: &str, album: &str, subtitle: &str) -> String {
     let base = pretty_media_source(app_id);
@@ -139,64 +192,9 @@ fn resolve_media_source(app_id: &str, title: &str, artist: &str, album: &str, su
     let title_low = title.trim().to_ascii_lowercase();
     let artist_low = artist.trim().to_ascii_lowercase();
     let track_key = format!("{}|{}|{}", base, title_low, artist_low);
-    let snippet: String = title_low.chars().take(18).collect();
-    let snippet = snippet.trim();
 
-    let windows = visible_window_titles();
-    let mut detected: Option<String> = None;
-
-    // Exact match: window title includes current track snippet + site name
-    if snippet.len() >= 4 {
-        for wt in &windows {
-            let wl = wt.to_ascii_lowercase();
-            if wl.contains(snippet) {
-                if wl.contains("youtube music") {
-                    detected = Some("YouTube Music".to_string());
-                    break;
-                }
-                if wl.contains("youtube") {
-                    detected = Some("YouTube".to_string());
-                    break;
-                }
-                if wl.contains("spotify") {
-                    detected = Some("Spotify".to_string());
-                    break;
-                }
-            }
-        }
-    }
-
-    // Fallback: open browser window actively showing YouTube / YouTube Music
-    if detected.is_none() {
-        let browser_hint = match base.as_str() {
-            "Chrome" => "chrome",
-            "Edge" => "edge",
-            "Firefox" => "firefox",
-            "Brave" => "brave",
-            "Opera" => "opera",
-            _ => "",
-        };
-        for wt in &windows {
-            let wl = wt.to_ascii_lowercase();
-            if !browser_hint.is_empty() && !wl.contains(browser_hint) && !wl.ends_with("youtube") {
-                continue;
-            }
-            if wl.contains("youtube music") {
-                detected = Some("YouTube Music".to_string());
-                break;
-            }
-            if wl.contains(" - youtube") || wl.starts_with("youtube - ") || wl == "youtube" || wl.contains("youtube shorts") {
-                detected = Some("YouTube".to_string());
-                break;
-            }
-        }
-    }
-
-    if let Ok(mut guard) = LAST_BROWSER_MEDIA_SOURCE.lock() {
-        if let Some(ref src) = detected {
-            *guard = Some((track_key, src.clone()));
-            return src.clone();
-        }
+    // Check active-track cache BEFORE calling EnumWindows to avoid enumerating all desktop windows on repeated ticks.
+    if let Ok(guard) = LAST_BROWSER_MEDIA_SOURCE.lock() {
         if let Some((ref prev_key, ref prev_src)) = *guard {
             if prev_key == &track_key {
                 return prev_src.clone();
@@ -204,7 +202,68 @@ fn resolve_media_source(app_id: &str, title: &str, artist: &str, album: &str, su
         }
     }
 
-    base
+    let windows = visible_window_titles();
+    let resolved = detect_browser_source_from_titles(&base, title, &windows).unwrap_or(base);
+
+    if let Ok(mut guard) = LAST_BROWSER_MEDIA_SOURCE.lock() {
+        *guard = Some((track_key, resolved.clone()));
+    }
+
+    resolved
+}
+
+#[cfg(target_os = "windows")]
+fn read_session_timeline(
+    session: &windows::Media::Control::GlobalSystemMediaTransportControlsSession,
+    playing: bool,
+    now_ms: u64,
+) -> (f64, f64) {
+    session
+        .GetTimelineProperties()
+        .map(|t| {
+            let start = t
+                .StartTime()
+                .map(|d| d.Duration as f64 / 1e7)
+                .unwrap_or(0.0);
+            let mut pos = (t
+                .Position()
+                .map(|d| d.Duration as f64 / 1e7)
+                .unwrap_or(0.0)
+                - start)
+                .max(0.0);
+            let end = t
+                .EndTime()
+                .map(|d| d.Duration as f64 / 1e7)
+                .unwrap_or(0.0);
+            let max_seek = t
+                .MaxSeekTime()
+                .map(|d| d.Duration as f64 / 1e7)
+                .unwrap_or(0.0);
+            let dur = if end > start {
+                end - start
+            } else if max_seek > start {
+                max_seek - start
+            } else {
+                0.0
+            };
+            if playing {
+                if let Ok(lu) = t.LastUpdatedTime() {
+                    const WIN_TO_UNIX_TICKS: i64 = 116_444_736_000_000_000;
+                    let now_win_ticks = (now_ms as i64) * 10_000 + WIN_TO_UNIX_TICKS;
+                    if lu.UniversalTime > WIN_TO_UNIX_TICKS && now_win_ticks > lu.UniversalTime {
+                        let elapsed = (now_win_ticks - lu.UniversalTime) as f64 / 1e7;
+                        if elapsed > 0.0 && elapsed < 14_400.0 {
+                            pos += elapsed;
+                        }
+                    }
+                }
+            }
+            if dur > 0.0 {
+                pos = pos.min(dur);
+            }
+            (pos, dur)
+        })
+        .unwrap_or((0.0, 0.0))
 }
 
 #[tauri::command]
@@ -257,52 +316,7 @@ pub async fn get_media_status() -> MediaInfo {
                             let subtitle = props.Subtitle().map(|s| s.to_string()).unwrap_or_default();
                             if !title.is_empty() {
                                 let source = resolve_media_source(&raw_app_id, &title, &artist, &album, &subtitle);
-                                let (position, duration) = session
-                                    .GetTimelineProperties()
-                                    .map(|t| {
-                                        let start = t
-                                            .StartTime()
-                                            .map(|d| d.Duration as f64 / 1e7)
-                                            .unwrap_or(0.0);
-                                        let mut pos = (t
-                                            .Position()
-                                            .map(|d| d.Duration as f64 / 1e7)
-                                            .unwrap_or(0.0)
-                                            - start)
-                                            .max(0.0);
-                                        let end = t
-                                            .EndTime()
-                                            .map(|d| d.Duration as f64 / 1e7)
-                                            .unwrap_or(0.0);
-                                        let max_seek = t
-                                            .MaxSeekTime()
-                                            .map(|d| d.Duration as f64 / 1e7)
-                                            .unwrap_or(0.0);
-                                        let dur = if end > start {
-                                            end - start
-                                        } else if max_seek > start {
-                                            max_seek - start
-                                        } else {
-                                            0.0
-                                        };
-                                        if playing {
-                                            if let Ok(lu) = t.LastUpdatedTime() {
-                                                const WIN_TO_UNIX_TICKS: i64 = 116_444_736_000_000_000;
-                                                let now_win_ticks = (now_ms as i64) * 10_000 + WIN_TO_UNIX_TICKS;
-                                                if lu.UniversalTime > WIN_TO_UNIX_TICKS && now_win_ticks > lu.UniversalTime {
-                                                    let elapsed = (now_win_ticks - lu.UniversalTime) as f64 / 1e7;
-                                                    if elapsed > 0.0 && elapsed < 14_400.0 {
-                                                        pos += elapsed;
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        if dur > 0.0 {
-                                            pos = pos.min(dur);
-                                        }
-                                        (pos, dur)
-                                    })
-                                    .unwrap_or((0.0, 0.0));
+                                let (position, duration) = read_session_timeline(&session, playing, now_ms);
                                 return MediaInfo {
                                     playing,
                                     title,
@@ -332,6 +346,45 @@ pub async fn get_media_status() -> MediaInfo {
         duration: 0.0,
         updated_at: now_ms,
     }
+}
+
+/// Lightweight timeline-only query: skips TryGetMediaPropertiesAsync and EnumWindows.
+#[tauri::command]
+pub async fn get_media_timeline() -> Option<MediaTimeline> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Media::Control::{
+            GlobalSystemMediaTransportControlsSessionManager,
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus,
+        };
+        let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            .ok()?
+            .get()
+            .ok()?;
+        let session = get_best_media_session(&manager)?;
+        let status = session
+            .GetPlaybackInfo()
+            .and_then(|info| info.PlaybackStatus())
+            .unwrap_or(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Closed);
+        if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Closed
+            || status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped
+        {
+            return None;
+        }
+        let playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let (position, duration) = read_session_timeline(&session, playing, now_ms);
+        Some(MediaTimeline {
+            position,
+            duration,
+            updated_at: now_ms,
+        })
+    }
+    #[cfg(not(target_os = "windows"))]
+    None
 }
 
 // Seek media timeline to a specific second (for draggable progress bar)
@@ -533,7 +586,28 @@ pub async fn media_prev() {
 
 #[cfg(test)]
 mod tests {
-    use super::base64_encode;
+    use super::{base64_encode, detect_browser_source_from_titles};
+
+    #[test]
+    fn detects_browser_media_source_from_titles() {
+        let wins = vec![
+            "Settings".to_string(),
+            "Blinding Lights - YouTube - Google Chrome".to_string(),
+        ];
+        assert_eq!(
+            detect_browser_source_from_titles("Chrome", "Blinding Lights", &wins),
+            Some("YouTube".to_string())
+        );
+        let yt_music = vec!["Lo-Fi Beats - YouTube Music - Edge".to_string()];
+        assert_eq!(
+            detect_browser_source_from_titles("Edge", "Lo-Fi Beats", &yt_music),
+            Some("YouTube Music".to_string())
+        );
+        assert_eq!(
+            detect_browser_source_from_titles("Chrome", "Random Audio", &["Docs - Chrome".to_string()]),
+            None
+        );
+    }
 
     #[test]
     fn encodes_rfc4648_vectors_with_padding() {

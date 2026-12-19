@@ -7,18 +7,28 @@ import { registerAnimation, getAnimation, type AnimationCategoryKey, type Animat
 import { getAnimConfig, cleanupAllAnimations, cleanupChannel } from './engine.js';
 
 import { trayBounce } from './tray/bounce.js';
+import { trayMagnet } from './tray/magnet.js';
+import { trayRipple } from './tray/ripple.js';
 import { receiveRadar } from './receive/radar.js';
+import { receiveAurora } from './receive/aurora.js';
 import { sendBeam } from './send/beam.js';
 import { sendTrace } from './send/trace.js';
-import { voiceOrbit, voiceVortex, voicePrism } from './voice/index.js';
+import { sendPulse } from './send/pulse.js';
+import { voiceOrbit, voiceVortex, voicePrism, voiceWave, voiceBloom } from './voice/index.js';
 
 registerAnimation(trayBounce);
+registerAnimation(trayMagnet);
+registerAnimation(trayRipple);
 registerAnimation(receiveRadar);
+registerAnimation(receiveAurora);
 registerAnimation(sendBeam);
 registerAnimation(sendTrace);
+registerAnimation(sendPulse);
 registerAnimation(voiceOrbit);
 registerAnimation(voiceVortex);
 registerAnimation(voicePrism);
+registerAnimation(voiceWave);
+registerAnimation(voiceBloom);
 
 let _lastProgTs = 0;
 const _demoHandles: Record<AnimationCategoryKey, Array<ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>>> = {
@@ -62,12 +72,13 @@ function activeReceiveAnim(forIncoming = false, allowDefaultNexusFx = false): An
   const c = getAnimConfig();
   const s = loadSettings();
   if (s?.appearance?.animations === false) return null;
+  const recvId = c.receive?.id || 'radar';
   if (!c.enabled) {
-    return allowDefaultNexusFx ? getAnimation('receive', 'radar') : null;
+    return allowDefaultNexusFx ? getAnimation('receive', recvId === 'aurora' ? 'aurora' : 'radar') : null;
   }
   if (!c.receive?.enabled) return null;
-  if (forIncoming && (c.receive.id || 'radar') === 'notch') return null;
-  return getAnimation('receive', 'radar');
+  if (forIncoming && recvId === 'notch') return null;
+  return getAnimation('receive', recvId === 'notch' ? 'radar' : recvId) || getAnimation('receive', 'radar');
 }
 
 function activeSendAnim(): AnimationModule | null {
@@ -86,7 +97,8 @@ export function playAnimationDemo(category: AnimationCategoryKey, id?: string): 
     return;
   }
   if (category === 'receive') {
-    const a = getAnimation('receive', 'radar');
+    const reqId = id === 'notch' ? 'radar' : (id || 'radar');
+    const a = getAnimation('receive', reqId) || getAnimation('receive', 'radar');
     if (!a) return;
 
     const runRecvStream = (): void => {

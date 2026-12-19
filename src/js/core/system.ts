@@ -25,7 +25,7 @@ import { btBatteryFor, BUDS_SVG, DEV_ICONS, mqFit } from '../features/bluetooth/
 import { updateClocks } from '../features/clock/index.js';
 import { renderWidgets } from '../features/weather/index.js';
 import { batteryOverlays } from '../features/battery/index.js';
-import { refreshMedia, loadMediaArt } from '../features/media/index.js';
+import { refreshMedia, loadMediaArt, markMediaTimelineDirty, refreshMediaTimeline } from '../features/media/index.js';
 import { endWifiScan, loadWifiList } from '../features/wifi/index.js';
 import { openTrayView } from '../features/tray/index.js';
 import {
@@ -485,8 +485,12 @@ export function initSystemPolling(): void {
   });
 
   onTauriEvent('media-timeline-changed', () => {
+    if (appState.currentView !== 'view-media') {
+      markMediaTimelineDirty();
+      return;
+    }
     clearTimeout(mediaTlT);
-    mediaTlT = setTimeout(refreshMedia, 300);
+    mediaTlT = setTimeout(() => { void refreshMediaTimeline(true); }, 300);
   });
 
   ['slider-vol', 'm-vol-slider'].forEach((id) => {

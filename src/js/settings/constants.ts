@@ -69,23 +69,29 @@ export const SKINS: SkinTuple[] = [
 ];
 
 export const TRAY_ANIM_OPTS: ChoiceOption[] = [
-  { id: 'bounce', label: 'Soft Bounce', desc: 'Falling document bounces gently into the tray pill' }
+  { id: 'bounce', label: 'Soft Bounce', desc: 'Falling document lands in the tray with a soft squash and tile pop' },
+  { id: 'magnet', label: 'Magnetic Snap', desc: 'File arcs smoothly into the tray and snaps locked with a violet pulse' },
+  { id: 'ripple', label: 'Ripple Dock', desc: 'File glides into the tray and radiates a calm concentric dock ripple' }
 ];
 
 export const RECEIVE_ANIM_OPTS: ChoiceOption[] = [
   { id: 'radar', label: 'Radar Card', desc: 'Outer radar rings, expanded Accept/Decline card & continuous file drops' },
+  { id: 'aurora', label: 'Aurora Drop', desc: 'Luminous aurora halo around the notch, Accept/Decline card & glowing drops' },
   { id: 'notch', label: 'Notch Prompt', desc: 'Classic compact notch prompt with falling file drops after Accept' }
 ];
 
 export const SEND_ANIM_OPTS: ChoiceOption[] = [
-  { id: 'beam', label: 'Launch Beam', desc: 'Status HUD gradient progress beam with completion burst' },
-  { id: 'trace', label: 'Edge Trace', desc: 'Perimeter light synced with Floating pill or Bezel status edge' }
+  { id: 'beam', label: 'Launch Beam', desc: 'Status HUD gradient progress beam with live sheen & completion burst' },
+  { id: 'trace', label: 'Edge Trace', desc: 'Perimeter light synced with Floating pill or Bezel status edge' },
+  { id: 'pulse', label: 'Packet Stream', desc: '5 luminous packet capsules light up in sequence as files transfer' }
 ];
 
 export const VOICE_ANIM_OPTS: ChoiceOption[] = [
   { id: 'orbit', label: 'Orbit Flow', desc: '5 capsules bounce with voice, then curl into a 5-orb orbit' },
   { id: 'vortex', label: 'Ribbon Vortex', desc: 'Aurora wave bars swirl into a spinning curved ring' },
-  { id: 'prism', label: 'Prism Turbine', desc: 'Spring-bounce bars pivot into a 5-blade turbine spin' }
+  { id: 'prism', label: 'Prism Turbine', desc: 'Spring-bounce bars pivot into a 5-blade turbine spin' },
+  { id: 'wave', label: 'Harmonic Wave', desc: 'Fluid cyan-indigo bars ripple in sync, then glide into a harmonic arc' },
+  { id: 'bloom', label: 'Petal Bloom', desc: 'Luminous bars bounce symmetrically, then open into a 5-petal rosette' }
 ];
 
 export const MEDIA_CARD_OPTS: ChoiceOption[] = [

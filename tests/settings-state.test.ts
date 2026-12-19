@@ -112,17 +112,42 @@ describe('core bus, appState, and settings helpers', () => {
     expect(DEFAULTS.companion.enabled).toBe(false);
   });
 
-  it('resolves and validates Nexus 5-band voice animation styles cleanly', () => {
-    expect(VOICE_STYLE_IDS).toEqual(['orbit', 'vortex', 'prism']);
+  it('resolves and validates Nexus 5-band voice and transfer animation styles cleanly', () => {
+    expect(VOICE_STYLE_IDS).toEqual(['orbit', 'vortex', 'prism', 'wave', 'bloom']);
     expect(resolveVoiceStyle('orbit')).toBe('orbit');
     expect(resolveVoiceStyle('vortex')).toBe('vortex');
     expect(resolveVoiceStyle('prism')).toBe('prism');
+    expect(resolveVoiceStyle('wave')).toBe('wave');
+    expect(resolveVoiceStyle('bloom')).toBe('bloom');
     expect(resolveVoiceStyle('invalid')).toBe('orbit');
 
-    localStorage.setItem('inex.settings.v1', JSON.stringify({ animations: { voice: { enabled: true, id: 'bad-id' } } }));
-    expect(loadSharedSettings().animations.voice?.id).toBe('orbit');
-    localStorage.setItem('inex.settings.v1', JSON.stringify({ animations: { voice: { enabled: true, id: 'vortex' } } }));
-    expect(loadSharedSettings().animations.voice?.id).toBe('vortex');
+    localStorage.setItem('inex.settings.v1', JSON.stringify({
+      animations: {
+        tray: { enabled: true, id: 'bad-tray' },
+        receive: { enabled: true, id: 'bad-recv' },
+        send: { enabled: true, id: 'bad-send' },
+        voice: { enabled: true, id: 'bad-id' }
+      }
+    }));
+    const fallback = loadSharedSettings();
+    expect(fallback.animations.tray?.id).toBe('bounce');
+    expect(fallback.animations.receive?.id).toBe('radar');
+    expect(fallback.animations.send?.id).toBe('beam');
+    expect(fallback.animations.voice?.id).toBe('orbit');
+
+    localStorage.setItem('inex.settings.v1', JSON.stringify({
+      animations: {
+        tray: { enabled: true, id: 'magnet' },
+        receive: { enabled: true, id: 'aurora' },
+        send: { enabled: true, id: 'pulse' },
+        voice: { enabled: true, id: 'bloom' }
+      }
+    }));
+    const valid = loadSharedSettings();
+    expect(valid.animations.tray?.id).toBe('magnet');
+    expect(valid.animations.receive?.id).toBe('aurora');
+    expect(valid.animations.send?.id).toBe('pulse');
+    expect(valid.animations.voice?.id).toBe('bloom');
 
     // Silent mic (level=0) rests low, active voice (level=1) jumps responsively
     const silent = computeVoiceBarHeight(0, 1.0, 1.0);
