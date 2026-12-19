@@ -4,7 +4,8 @@ import { $, $$, island } from '../../core/dom.js';
 import { appState } from '../../core/state.js';
 import { bus } from '../../core/bus.js';
 import { invokeTauri, listenTauri } from '../../core/tauri.js';
-import { loadSettings } from '../../core/settings.js';
+import { loadSettings, onSettings } from '../../core/settings.js';
+import type { InexSettings } from '../../../types/models.js';
 
 type EqBarElement = HTMLElement & { _sc?: string };
 
@@ -17,9 +18,25 @@ let eqRaf: number | ReturnType<typeof setTimeout> = 0;
 let eqRafKind: 'raf' | 'timeout' | null = null;
 let eqQuietCount = 0;
 let lastVisualizerActive: boolean | null = null;
-const EQ_FRAME_MS = 40;
+const EQ_FRAME_MS = 48;
 const EQ_H_COMPACT = 12; // 2px rest + 10px range
 const EQ_H_MEDIA = 20; // 2px rest + 18px range
+
+// Cached equalizer settings so 20Hz audio packets never trigger localStorage/JSON.parse
+let cachedEqSens = 1;
+let cachedEqSync = true;
+let cachedMusicMode = true;
+let cachedCompactMode = true;
+let cachedMediaCard = 'glass';
+
+function refreshEqSettings(s?: InexSettings): void {
+  const SET = s || loadSettings();
+  cachedEqSens = (SET.notch?.eqSensitivity || 100) / 100;
+  cachedEqSync = !!SET.notch?.eqSync;
+  cachedMusicMode = SET.notch?.musicMode !== false;
+  cachedCompactMode = SET.notch?.compactMode !== false;
+  cachedMediaCard = SET.notch?.mediaCard || 'glass';
+}
 
 function cancelEqLoop(): void {
   if (!eqRaf) return;
@@ -54,7 +71,7 @@ function eqStep(
       }
     }
     if (directAudio) {
-      // visualizer.rs already applies smooth attack/release at 40ms cadence; apply directly per audio frame
+      // visualizer.rs already applies smooth attack/release at ~48ms cadence; apply directly per audio frame
       heights[i] = target;
     } else {
       const d = target - heights[i];
@@ -65,7 +82,7 @@ function eqStep(
         moving = true;
       }
     }
-    const sc = (heights[i] / H).toFixed(3);
+    const sc = (heights[i] / H).toFixed(2);
     if (bar._sc !== sc) {
       bar._sc = sc;
       bar.style.transform = `scaleY(${sc})`;
@@ -81,19 +98,18 @@ function eqDraw(): void {
   const view = appState.currentView;
   if (view !== 'view-compact' && view !== 'view-media') return;
 
-  const SET = loadSettings();
-  if (view === 'view-media' && SET.notch?.mediaCard !== 'classic') return;
+  if (view === 'view-media' && cachedMediaCard !== 'classic') return;
   const eqCompact = $('c-eq');
   if (view === 'view-compact' && eqCompact?.classList.contains('quiet') && !island?.matches(':hover')) return;
 
-  const sens = (SET.notch?.eqSensitivity || 100) / 100;
+  const sens = cachedEqSens;
   const isPlaying = appState.mediaPlaying;
   const now = performance.now();
 
   if (cEqBars.length === 0) cEqBars = $$('#c-eq span') as EqBarElement[];
   if (mEqBars.length === 0) mEqBars = $$('#m-eq-bars span') as EqBarElement[];
 
-  const eqSync = !!SET.notch?.eqSync;
+  const eqSync = cachedEqSync;
   let moving = false;
   if (view === 'view-compact') moving = eqStep(cEqBars, currentHeightsC, 10, EQ_H_COMPACT, isPlaying, sens, now, eqSync) || moving;
   if (view === 'view-media') moving = eqStep(mEqBars, currentHeightsM, 18, EQ_H_MEDIA, isPlaying, sens, now, eqSync) || moving;
@@ -137,13 +153,12 @@ export function shouldActivateVisualizer(v: VisualizerWantedInput): boolean {
 }
 
 export function isVisualizerWanted(): boolean {
-  const SET = loadSettings();
   return shouldActivateVisualizer({
     mediaPlaying: !!appState.mediaPlaying,
-    musicMode: SET.notch?.musicMode !== false,
-    eqSync: !!SET.notch?.eqSync,
-    compactMode: SET.notch?.compactMode !== false,
-    mediaCard: SET.notch?.mediaCard || 'glass',
+    musicMode: cachedMusicMode,
+    eqSync: cachedEqSync,
+    compactMode: cachedCompactMode,
+    mediaCard: cachedMediaCard,
     currentView: appState.currentView,
     documentHidden: !!document.hidden,
     islandHidden: !!(island?.classList.contains('smart-hidden') || island?.classList.contains('intro-pre')),
@@ -152,6 +167,7 @@ export function isVisualizerWanted(): boolean {
 }
 
 export function syncEq(): void {
+  refreshEqSettings();
   const active = isVisualizerWanted();
   if (lastVisualizerActive !== active) {
     lastVisualizerActive = active;
@@ -169,6 +185,7 @@ export function syncEq(): void {
 }
 
 export function initEqualizer(): void {
+  refreshEqSettings();
   cEqBars = $$('#c-eq span') as EqBarElement[];
   mEqBars = $$('#m-eq-bars span') as EqBarElement[];
   const eqCompact = $('c-eq');
@@ -194,6 +211,10 @@ export function initEqualizer(): void {
     }
   });
 
+  onSettings((next) => {
+    refreshEqSettings(next);
+    syncEq();
+  });
   bus.on('media:playback-change', () => syncEq());
   bus.on('view:change', () => syncEq());
   bus.on('smart:visibility-change', () => syncEq());

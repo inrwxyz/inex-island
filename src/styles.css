@@ -4899,7 +4899,6 @@ body {
   height: 12px;
   cursor: pointer;
   flex: none;
-  contain: layout style paint;
 }
 
 .c-equalizer span {
@@ -4909,6 +4908,8 @@ body {
   height: 100%;
   transform: scaleY(0.167);
   transform-origin: 50% 100%;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .island.state-compact:not(:hover) #c-eq.quiet {

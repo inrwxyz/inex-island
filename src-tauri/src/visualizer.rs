@@ -84,10 +84,11 @@ const PEAK_DECAY: f32 = 0.997;
 const ATTACK: f32 = 0.70;
 const RELEASE: f32 = 0.28;
 
-const POLL_ACTIVE: Duration = Duration::from_millis(40);
+const POLL_ACTIVE: Duration = Duration::from_millis(48);
 const POLL_FADE: Duration = Duration::from_millis(60);
 const POLL_IDLE: Duration = Duration::from_millis(150);
-const EMIT_EVERY: Duration = Duration::from_millis(36);
+const EMIT_EVERY: Duration = Duration::from_millis(48);
+const EMIT_DELTA: f32 = 0.015;
 const QUIET_AFTER: Duration = Duration::from_millis(1200);
 /// Flat frames sent after the music stops so the UI can switch itself to "quiet".
 const FLAT_FRAMES: u32 = 60;
@@ -192,6 +193,7 @@ struct Analyzer {
     peak: [f32; BANDS],
     pending: [f32; BANDS],
     level: [f32; BANDS],
+    last_sent: [f32; BANDS],
     last_loud: Instant,
     last_emit: Instant,
     flat_left: u32,
@@ -212,6 +214,7 @@ impl Analyzer {
             peak: [0.0; BANDS],
             pending: [0.0; BANDS],
             level: [FLOOR; BANDS],
+            last_sent: [0.0; BANDS],
             last_loud: Instant::now(),
             last_emit: Instant::now(),
             flat_left: FLAT_FRAMES,
@@ -223,6 +226,7 @@ impl Analyzer {
         self.fill = 0;
         self.pending = [0.0; BANDS];
         self.level = [FLOOR; BANDS];
+        self.last_sent = [0.0; BANDS];
         self.last_loud = Instant::now();
         self.flat_left = FLAT_FRAMES;
     }
@@ -295,7 +299,12 @@ impl Analyzer {
             self.flat_left -= 1;
         } else {
             self.flat_left = FLAT_FRAMES;
+            let changed = (0..BANDS).any(|b| (self.level[b] - self.last_sent[b]).abs() >= EMIT_DELTA);
+            if !changed {
+                return None;
+            }
         }
+        self.last_sent = self.level;
         Some(self.level)
     }
 }

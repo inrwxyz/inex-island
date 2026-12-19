@@ -181,7 +181,9 @@ export function load(): InexSettings {
     }
     if (!base.share.deviceName) base.share.deviceName = localStorage.getItem('island_pc_name') || '';
     if (base.share) delete base.share.firebaseUrl;
-    localStorage.removeItem('island_firebase_url');
+    if (localStorage.getItem('island_firebase_url') !== null) {
+      localStorage.removeItem('island_firebase_url');
+    }
   } catch { /* storage blocked: defaults */ }
   return base;
 }
