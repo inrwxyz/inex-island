@@ -139,10 +139,34 @@ fn resolve_media_source(app_id: &str, title: &str, artist: &str, album: &str, su
     let title_low = title.trim().to_ascii_lowercase();
     let artist_low = artist.trim().to_ascii_lowercase();
     let track_key = format!("{}|{}|{}", base, title_low, artist_low);
+
+    // Check cached source before calling EnumWindows again for the same track.
+    static LAST_SCAN: std::sync::Mutex<Option<(String, std::time::Instant)>> =
+        std::sync::Mutex::new(None);
+    if let Ok(guard) = LAST_BROWSER_MEDIA_SOURCE.lock() {
+        if let Some((ref prev_key, ref prev_src)) = *guard {
+            let scan_elapsed_ms = LAST_SCAN.lock().ok().and_then(|scan_g| {
+                scan_g.as_ref().and_then(|(scan_key, at)| {
+                    if scan_key == &track_key {
+                        Some(at.elapsed().as_millis())
+                    } else {
+                        None
+                    }
+                })
+            });
+            if should_use_cached_media_source(prev_key == &track_key, prev_src != &base, scan_elapsed_ms) {
+                return prev_src.clone();
+            }
+        }
+    }
+
     let snippet: String = title_low.chars().take(18).collect();
     let snippet = snippet.trim();
 
     let windows = visible_window_titles();
+    if let Ok(mut scan_g) = LAST_SCAN.lock() {
+        *scan_g = Some((track_key.clone(), std::time::Instant::now()));
+    }
     let mut detected: Option<String> = None;
 
     // Exact match: window title includes current track snippet + site name
@@ -531,9 +555,23 @@ pub async fn media_prev() {
     }
 }
 
+pub(crate) fn should_use_cached_media_source(
+    same_key: bool,
+    resolved_specific: bool,
+    scan_elapsed_ms: Option<u128>,
+) -> bool {
+    if !same_key {
+        return false;
+    }
+    if resolved_specific {
+        return true;
+    }
+    matches!(scan_elapsed_ms, Some(ms) if ms < 2500)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::base64_encode;
+    use super::{base64_encode, should_use_cached_media_source};
 
     #[test]
     fn encodes_rfc4648_vectors_with_padding() {
@@ -543,5 +581,13 @@ mod tests {
         assert_eq!(base64_encode(b"foo"), "Zm9v");
         assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
         assert_eq!(base64_encode(&[0xff, 0x00, 0x7f]), "/wB/");
+    }
+
+    #[test]
+    fn skips_window_enumeration_for_cached_same_track() {
+        assert!(!should_use_cached_media_source(false, true, Some(0)));
+        assert!(should_use_cached_media_source(true, true, None));
+        assert!(should_use_cached_media_source(true, false, Some(500)));
+        assert!(!should_use_cached_media_source(true, false, Some(3000)));
     }
 }

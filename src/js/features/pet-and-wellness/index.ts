@@ -405,7 +405,6 @@ async function probeLoop(): Promise<void> {
   }
   if (tracking) {
     clearTimeout(probeT);
-    // Adaptive delay: 90ms when active, 160ms when still/idle (saves 60% CPU)
     const delay = moved ? 90 : 160;
     probeT = setTimeout(probeLoop, delay);
   }

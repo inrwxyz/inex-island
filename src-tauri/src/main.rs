@@ -133,7 +133,7 @@ fn main() {
                     island_window::start_hit_poller(w.clone(), island_window::FIXED_WIN_W);
                     let _ = w.show();
                     std::thread::sleep(Duration::from_secs(3));
-                    island_window::set_webview_low_memory(&w, true);
+                    island_window::sync_webview_low_memory(&w);
                     island_window::trim_working_set();
                 });
             }

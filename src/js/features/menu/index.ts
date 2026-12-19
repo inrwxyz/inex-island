@@ -258,20 +258,21 @@ export function applyDeckMenuConfig(): void {
 
 let menuOpenSeq = 0;
 
-function afterOpenPaint(fn: () => void): void {
-  const seq = ++menuOpenSeq;
+function afterOpenPaint(fn: () => void, delayMs = 0): void {
+  const seq = menuOpenSeq;
   const run = () => {
     if (seq !== menuOpenSeq || appState.currentView === 'view-compact') return;
     fn();
   };
   if (typeof window.requestAnimationFrame === 'function') {
-    window.requestAnimationFrame(() => setTimeout(run, 0));
+    window.requestAnimationFrame(() => setTimeout(run, delayMs));
   } else {
-    setTimeout(run, 0);
+    setTimeout(run, delayMs);
   }
 }
 
 export function openControlMenu(): void {
+  menuOpenSeq++;
   suspendInactiveFeatures();
   const SET = loadSettings();
   const wantDeck = isDeckLayout();
@@ -288,30 +289,36 @@ export function openControlMenu(): void {
     updateDropTile();
     renderMediaProgress();
     afterOpenPaint(() => {
-      bus.emit('spotlight:warmup');
       invokeTauri('wifi_backend', { on: true }).catch((err) => console.warn('wifi_backend err:', err));
+      if (typeof window.refreshRadios === 'function') window.refreshRadios().catch((err) => console.warn('refreshRadios err:', err));
+      if (typeof window.refreshWifiNow === 'function') void window.refreshWifiNow();
+    }, 0);
+    afterOpenPaint(() => {
       if (appState.btRadio) {
         invokeTauri('bt_backend', { on: true }).catch((err) => console.warn('bt_backend err:', err));
       }
-      if (typeof window.refreshRadios === 'function') window.refreshRadios().catch((err) => console.warn('refreshRadios err:', err));
       refreshBtCaption();
-      if (typeof window.refreshWifiNow === 'function') void window.refreshWifiNow();
       refreshMic();
       invokeTauri<number | null>('get_system_brightness').then(setBrightUI);
-    });
+    }, 70);
+    afterOpenPaint(() => {
+      bus.emit('spotlight:warmup');
+    }, 160);
   } else {
     renderQuickActionTiles();
     switchView('view-control', 'state-control', 316, 292);
     afterOpenPaint(() => {
       invokeTauri('wifi_backend', { on: true }).catch((err) => console.warn('wifi_backend err:', err));
+      if (typeof window.refreshWifiNow === 'function') void window.refreshWifiNow();
+    }, 0);
+    afterOpenPaint(() => {
       if (appState.btRadio) {
         invokeTauri('bt_backend', { on: true }).catch((err) => console.warn('bt_backend err:', err));
       }
       refreshBtCaption();
-      if (typeof window.refreshWifiNow === 'function') void window.refreshWifiNow();
       refreshMic();
       invokeTauri<number | null>('get_system_brightness').then(setBrightUI);
-    });
+    }, 70);
   }
 }
 

@@ -4,16 +4,13 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, WebviewWindow};
 
 static LOW_MEM_ACTIVE: AtomicBool = AtomicBool::new(false);
 static VIEW_COMPACT: AtomicBool = AtomicBool::new(true);
+static EQ_ACTIVE: AtomicBool = AtomicBool::new(false);
 static ISLAND_HIDDEN: AtomicBool = AtomicBool::new(false);
 const PREWARM_HALO_PX: f64 = 24.0;
 
-// ---- Fixed window ---------------------------------------------------------------------------------
-// The OS window is sized ONCE (big and transparent) at startup and never resized again, so it can not get
-// out of step with the CSS animation (that mismatch was the shaking). Clicks outside the island must still
-// reach the apps underneath, so a small watcher thread switches the window to "click-through" whenever the
-// cursor is outside the island's rectangle (reported by the page through set_island_hit).
-pub const FIXED_WIN_W: f64 = 820.0; // 548 x 140% (max UI scale) + room for the spring overshoot
-pub const FIXED_WIN_H: f64 = 500.0; // tallest view (292) x 140% + room
+// Fixed transparent window so CSS animations never fight HWND resizes.
+pub const FIXED_WIN_W: f64 = 820.0; // max width at 140% scale + spring headroom
+pub const FIXED_WIN_H: f64 = 500.0; // max height at 140% scale + headroom
 static HIT: std::sync::Mutex<(f64, f64)> = std::sync::Mutex::new((316.0, 44.0));
 
 #[tauri::command]
@@ -23,8 +20,6 @@ pub fn set_island_hit(width: f64, height: f64) {
     }
 }
 
-/// Marks the island as hidden (e.g. Smart Mode fullscreen) so the hit poller keeps
-/// cursor events ignored across the entire fixed window without resizing it.
 #[tauri::command]
 pub fn set_island_hidden(window: WebviewWindow, hidden: bool) {
     ISLAND_HIDDEN.store(hidden, Ordering::Release);
@@ -33,8 +28,7 @@ pub fn set_island_hidden(window: WebviewWindow, hidden: bool) {
     }
 }
 
-/// Returns `(inside, near)` for the hit poller; hidden or zero-sized hit boxes never capture clicks.
-#[allow(dead_code)]
+#[cfg(any(target_os = "windows", test))]
 pub(crate) fn compute_hit_test(
     hidden: bool,
     hit_size: (f64, f64),
@@ -59,10 +53,7 @@ pub(crate) fn compute_hit_test(
     (inside, near)
 }
 
-// ---- Notch Companion: cursor + idle probe ----------------------------------------------------------------
-// Returns [cursor_x, cursor_y, idle_ms]. The cursor is in WINDOW-relative logical px (same space as the page's
-// getBoundingClientRect) because the island window is click-through outside the island and the page gets no
-// mouse events there. idle_ms = time since the last keyboard / mouse input anywhere in Windows.
+// Returns window-relative cursor position and global idle ms (click-through windows miss mousemove).
 #[cfg(target_os = "windows")]
 #[tauri::command]
 pub fn pet_probe(window: tauri::WebviewWindow) -> Option<(f64, f64, u32)> {
@@ -119,11 +110,9 @@ pub fn start_hit_poller(window: WebviewWindow, win_logical_w: f64) {
                     && window.set_ignore_cursor_events(want_ignore).is_ok()
                 {
                     ignoring = Some(want_ignore);
-                    // a click-through window gets no more mouse events, so tell the page where the pointer is
                     let _ = window.emit("island_pointer", !want_ignore);
                 }
             }
-            // fast while the cursor is around the island, relaxed (almost no CPU) everywhere else
             std::thread::sleep(Duration::from_millis(if near { 16 } else { 100 }));
         }
     });
@@ -146,8 +135,7 @@ pub fn place_island(window: &WebviewWindow, width: f64, height: f64) -> bool {
         let left = monitor.position().x as f64 / scale;
         let top = monitor.position().y as f64 / scale;
         let x = left + (screen_width - width) / 2.0;
-        // Windows: size + position in ONE call. Two separate calls (set_size, then set_position) made the
-        // pill jump sideways for a frame on every open/close, which looked like shaking left and right.
+        // Keep size and position in one SetWindowPos call to avoid single-frame lateral jumps.
         #[cfg(target_os = "windows")]
         {
             use windows::Win32::Foundation::HWND;
@@ -201,16 +189,25 @@ pub fn trim_working_set() {
 #[cfg(not(target_os = "windows"))]
 pub fn trim_working_set() {}
 
-/// Returns whether idle low-memory target should be engaged for the compact view state.
-pub(crate) fn desired_low_memory(view_compact: bool, _near: bool) -> bool {
-    view_compact
+// Stay in normal memory mode while the equalizer runs so WebView2 caches don't thrash.
+pub(crate) fn desired_low_memory(view_compact: bool, eq_active: bool) -> bool {
+    view_compact && !eq_active
 }
 
-pub fn is_view_compact() -> bool {
-    VIEW_COMPACT.load(Ordering::Acquire)
+pub fn sync_webview_low_memory(window: &WebviewWindow) {
+    let next_low = desired_low_memory(
+        VIEW_COMPACT.load(Ordering::Acquire),
+        EQ_ACTIVE.load(Ordering::Acquire),
+    );
+    set_webview_low_memory(window, next_low);
 }
 
-#[allow(dead_code)]
+pub fn set_eq_active(window: &WebviewWindow, active: bool) {
+    EQ_ACTIVE.store(active, Ordering::Release);
+    sync_webview_low_memory(window);
+}
+
+#[cfg(any(target_os = "windows", test))]
 pub(crate) fn halo_margin_px(scale: f64) -> f64 {
     PREWARM_HALO_PX * scale.max(1.0)
 }
@@ -245,11 +242,7 @@ pub fn set_webview_low_memory(_window: &WebviewWindow, _low: bool) {}
 #[tauri::command]
 pub fn set_idle_memory_mode(window: WebviewWindow, low: bool) {
     VIEW_COMPACT.store(low, Ordering::Release);
-    let next_low = desired_low_memory(low, false);
-    set_webview_low_memory(&window, next_low);
-    if next_low {
-        trim_working_set();
-    }
+    sync_webview_low_memory(&window);
 }
 
 #[cfg(test)]
@@ -257,9 +250,9 @@ mod tests {
     use super::{compute_hit_test, desired_low_memory, halo_margin_px, PREWARM_HALO_PX};
 
     #[test]
-    fn low_memory_follows_compact_view_without_hover_thrashing() {
+    fn low_memory_follows_compact_view_without_equalizer_thrashing() {
         assert!(desired_low_memory(true, false));
-        assert!(desired_low_memory(true, true));
+        assert!(!desired_low_memory(true, true));
         assert!(!desired_low_memory(false, false));
         assert!(!desired_low_memory(false, true));
     }

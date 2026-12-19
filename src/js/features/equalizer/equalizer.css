@@ -15,8 +15,11 @@
   height: 100%;
   transform: scaleY(0.167);
   transform-origin: 50% 100%;
+}
+
+.island.media-active .c-equalizer span,
+#view-media .m-eq span {
   will-change: transform;
-  transition: transform 0.08s linear;
 }
 
 .island.state-compact:not(:hover) #c-eq.quiet {

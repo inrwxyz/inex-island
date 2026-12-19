@@ -130,10 +130,29 @@ function merge(base: Record<string, unknown>, extra: Record<string, unknown> | n
   return base;
 }
 
+let _cachedRaw: string | null | undefined;
+let _cachedPcName: string | null | undefined;
+let _cachedSettings: InexSettings | null = null;
+let _legacyFirebaseCleared = false;
+
+function invalidateSettingsCache(): void {
+  _cachedRaw = undefined;
+  _cachedPcName = undefined;
+  _cachedSettings = null;
+}
+
+function cloneSettings(s: InexSettings): InexSettings {
+  return JSON.parse(JSON.stringify(s)) as InexSettings;
+}
+
 export function load(): InexSettings {
-  const base = JSON.parse(JSON.stringify(DEFAULTS)) as InexSettings;
   try {
     const raw = localStorage.getItem(KEY);
+    const pcName = localStorage.getItem('island_pc_name');
+    if (_cachedSettings && raw === _cachedRaw && pcName === _cachedPcName) {
+      return cloneSettings(_cachedSettings);
+    }
+    const base = cloneSettings(DEFAULTS);
     if (raw) {
       const saved = JSON.parse(raw) as Record<string, unknown> | null;
       merge(base as unknown as Record<string, unknown>, saved);
@@ -173,15 +192,23 @@ export function load(): InexSettings {
       const withoutNotes = base.menu.actionTiles.filter((id) => id !== 'notepad');
       base.menu.actionTiles = (withoutNotes.length >= MAX_ACTION_TILES ? withoutNotes : base.menu.actionTiles).slice(0, MAX_ACTION_TILES);
     }
-    if (!base.share.deviceName) base.share.deviceName = localStorage.getItem('island_pc_name') || '';
+    if (!base.share.deviceName) base.share.deviceName = pcName || '';
     if (base.share) delete base.share.firebaseUrl;
-    localStorage.removeItem('island_firebase_url');
+    if (!_legacyFirebaseCleared) {
+      _legacyFirebaseCleared = true;
+      localStorage.removeItem('island_firebase_url');
+    }
+    _cachedRaw = raw;
+    _cachedPcName = pcName;
+    _cachedSettings = base;
+    return cloneSettings(base);
   } catch { /* storage blocked: defaults */ }
-  return base;
+  return cloneSettings(DEFAULTS);
 }
 
 export function save(settings: InexSettings): void {
   const json = JSON.stringify(settings);
+  invalidateSettingsCache();
   try {
     localStorage.setItem(KEY, json);
     if (settings.share.deviceName) localStorage.setItem('island_pc_name', settings.share.deviceName);
@@ -190,7 +217,12 @@ export function save(settings: InexSettings): void {
 }
 
 export function subscribe(cb: (settings: InexSettings) => void): void {
-  window.addEventListener('storage', (e) => { if (e.key === KEY) cb(load()); });
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY || e.key === null) {
+      invalidateSettingsCache();
+      cb(load());
+    }
+  });
   const register = (): void => {
     if (window.__TAURI__ && window.__TAURI__.event && typeof window.__TAURI__.event.listen === 'function') {
       window.__TAURI__.event.listen('settings-changed', (e) => {
@@ -200,6 +232,7 @@ export function subscribe(cb: (settings: InexSettings) => void): void {
             localStorage.setItem(KEY, raw);
           }
         } catch { /* ignore */ }
+        invalidateSettingsCache();
         cb(load());
       });
     } else {

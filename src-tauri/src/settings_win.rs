@@ -38,9 +38,7 @@ pub fn show_settings_window(app: &AppHandle) {
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                     if let Some(main_w) = h.get_webview_window("main") {
-                        if crate::island_window::is_view_compact() {
-                            crate::island_window::set_webview_low_memory(&main_w, true);
-                        }
+                        crate::island_window::sync_webview_low_memory(&main_w);
                     }
                     crate::island_window::trim_working_set();
                 });

@@ -1,4 +1,4 @@
-// Screen brightness controller with first-install capability detection and zero-polling sync.
+// Screen brightness controller with first-install capability detection and OS event sync.
 //
 // At first run after installation, Inex Island detects once how brightness works on this PC
 // and persists the result in `brightness_mode.txt`:

@@ -64,6 +64,13 @@ describe('shared settings and theme helpers', () => {
     expect(load().general.screenTimeEnabled).toBe(false);
     expect(localStorage.getItem('island_pc_name')).toBe('Inex-PC');
 
+    // Mutating a returned snapshot must not corrupt the cached settings or ignore raw storage updates.
+    const snapshot = load();
+    snapshot.share.deviceName = 'Mutated';
+    expect(load().share.deviceName).toBe('Inex-PC');
+    localStorage.setItem(KEY, JSON.stringify({ ...custom, share: { deviceName: 'Updated' } }));
+    expect(load().share.deviceName).toBe('Updated');
+
     localStorage.setItem(
       'inex.alarms.v1',
       JSON.stringify([

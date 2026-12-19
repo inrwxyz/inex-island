@@ -8,7 +8,7 @@ Built with Tauri 2 and Rust.
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows)
 ![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri)
 ![Rust](https://img.shields.io/badge/Rust-2021-DEA584?style=flat-square&logo=rust)
-![Version](https://img.shields.io/badge/version-1.2.7-brightgreen?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.2.8-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)
 
 <br/>
@@ -42,7 +42,7 @@ Built with Tauri 2 and Rust.
 - Power & battery alerts: Charger connected / disconnected status, live charging percentage, and customizable low-battery warnings.
 - Bluetooth HUD: Device connection alerts with live battery level rings.
 - Clipboard toast: Subtle "Copied" alert on clipboard text changes.
-- In-session Passkey & Windows Hello HUD: Live scanning HUD driven by native Windows `wevtapi` event subscriptions (`WebAuthN` & `Biometrics`) that resolves to verified checkmarks or failure/cancellation crosses while credentials are active.
+- In-session Passkey & Windows Hello HUD: Shows scanning and result states driven by Windows `WebAuthN` and `Biometrics` event logs.
 - File transfer toasts: Incoming file notifications, progress tracking, and transfer complete confirmations.
 - Wellness reminders: Water, eye-rest, and posture stretch reminder alerts.
 - Configurable sound effects: Individual audio toggle switches for power, Bluetooth, file transfer (both sending and receiving in Quick Share & P2P Link with a synthesized completion chime), and lock states.
@@ -68,10 +68,10 @@ Two distinct layouts, switchable from Settings:
 ### Media & Audio
 
 - Windows Media Integration: Reads title, artist, playback status, timeline progress, duration, and album art from active media sessions (Spotify, YouTube / Chrome browsers, media players).
-- 5-band audio spectrum visualizer (60 Hz to 16 kHz) powered by native WASAPI loopback 512-point FFT sampling, automatically paused when media stops, when Smart Mode hides the island in fullscreen, or on views without 5-band bars.
+- 5-band audio visualizer driven by WASAPI loopback audio; pauses when media stops, when Smart Mode hides the island, or on views without equalizer bars.
 - Real-time volume and mute synchronization across Windows audio sessions.
 - Audio output switcher: Matched-size, flicker-free switching between default playback devices, synchronized with Classic/Glass media theme.
-- Hardware brightness control with one-time post-install backend detection (`Wmi` on laptops with pure OS event sync, `Ddc` on desktop monitors, or `Gamma` fallback), matching Windows Fn keys and action center sliders with zero polling loops.
+- Hardware brightness control with backend detection (`Wmi` on laptops, `Ddc` on desktop monitors, or `Gamma` fallback), synced with Windows brightness controls.
 
 ### Connectivity & File Transfer
 
@@ -84,7 +84,7 @@ Two distinct layouts, switchable from Settings:
 - Local disk-backed Screen Time tracking engine in Rust with live midnight rollover (`00:00`) while running continuously.
 - Tracks active foreground application usage with 30-day rolling history, automatic pruning, and filtering of temporary installers, uninstallers, setup stubs, and `%TEMP%` paths in both live tracking and stored history.
 - Resolves desktop and UWP Store application icons (with cached path lookup).
-- Master toggle switch in Settings to disable/enable tracking at any time without data loss—hiding widget/Settings activity cleanly (`Screen time is off`) and sleeping at 0% idle CPU while disabled.
+- Master toggle switch in Settings to pause or resume tracking without deleting saved history (displays `Screen time is off` while disabled).
 - Summary display in Settings and Control Deck widgets.
 
 ---
@@ -95,9 +95,9 @@ Two distinct layouts, switchable from Settings:
 | --- | --- |
 | **Backend** | Rust (2021 edition), Tauri 2, Windows API (`windows` crate: Core Audio, WLAN, Bluetooth, WinRT Media, Shell, Registry, Windows Event Log), `wmi`, `rustfft`, `tokio` |
 | **Quick Share** | `prost` (Protobuf), `p256`, `hkdf`, `aes`, `hmac`, `mdns-sd`, `socket2`, BLE advertisement |
-| **Frontend** | Strict TypeScript (ES2022 modules), Vite 8 bundler, modular CSS transitions, WebView2 runtime (zero React / JS UI frameworks) |
+| **Frontend** | Strict TypeScript (ES2022 modules), Vite 8 bundler, modular CSS transitions, WebView2 runtime |
 | **File Transfer** | Quick Share (Rust), WebRTC data channels for P2P Link |
-| **Signaling** | Fully serverless WebRTC signaling via compact Base62 short-code exchange (copy & paste) |
+| **Signaling** | Serverless WebRTC signaling via compact Base62 short-code exchange (copy & paste) |
 | **Testing & CI** | Vitest (TypeScript unit tests), Cargo `#[test]` suite, Clippy (`-D warnings`), Playwright + Pixelmatch golden visual regression harness, GitHub Actions |
 | **Packaging** | WiX Toolset (`.msi`) and NSIS (`.exe`) installers |
 
@@ -105,15 +105,13 @@ Minimum system requirement: Windows 10 (version 1903+) or Windows 11 with WebVie
 
 ---
 
-## Engineering Architecture & Performance
+## Architecture & Privacy
 
-Inex Island is engineered for minimal idle overhead (low idle CPU usage, disk-backed notes loaded on demand, lazy Spotlight indexing, and WebView2 `MEMORY_USAGE_TARGET_LEVEL_LOW` whenever collapsed to compact idle without menu thrashing) while preserving smooth native-feeling animations:
+- **Fixed-Size Overlay Window**: [`src-tauri/src/island_window.rs`](src-tauri/src/island_window.rs) keeps one transparent Win32 window positioned via `SetWindowPos` and toggles `set_ignore_cursor_events` as the pointer enters or leaves the island bounds, avoiding repeated HWND resizes during animations.
+- **Event-Driven OS Integrations**: Power state, radio toggles and adapter changes (`live.rs`), display brightness (`brightness.rs`), audio volume and output device changes (`audio_events.rs`), Wi-Fi updates (`wifi.rs`), Bluetooth watchers (`bluetooth.rs`), and Win32 hotkeys, fullscreen checks, and `wevtapi` auth notifications (`native_events.rs`) react to Windows callbacks. System stats (`sys_stats.rs`) are queried while hovered or inside Control Deck, and the audio visualizer (`visualizer.rs`) pauses when playback stops or is hidden.
+- **Local Storage & Network Access**: Settings live in WebView2 `localStorage` (`inex.settings.v1`), Quick Notes save locally as Markdown and PNG files, and Screen Time and app icon caches stay in `%LOCALAPPDATA%`. Network requests are limited to optional widget lookups (`open-meteo.com`, `wttr.in`, `nominatim.openstreetmap.org`, IP geolocation fallbacks for Weather/City/Prayer, `speed.cloudflare.com` for Speed Test), allowlisted widget feeds (`open.er-api.com`, `api.coingecko.com`, `query1.finance.yahoo.com`), Google Fonts stylesheets, and `tauri-plugin-updater` checks against GitHub Releases. Quick Share runs on the local LAN, and browser launches only allow `http(s)://` URLs.
 
-- **Fixed-Size Click-Through Win32 Window**: Rather than resizing the HWND on every expand/collapse frame (which causes DWM flicker and lateral jitter), [`src-tauri/src/island_window.rs`](src-tauri/src/island_window.rs) positions the transparent overlay once via `SetWindowPos` and dynamically toggles `set_ignore_cursor_events` from a lightweight cursor hit-poller (`16ms` near the notch bounds, `100ms` elsewhere).
-- **Event-Driven over Polling**: Power state, radio toggles & adapter hot-plug, deduplicated SMTC media hooks (`live.rs`), exclusive `Wmi`/`Ddc`/`Gamma` display brightness (`brightness.rs`), Core Audio session mute/device switches (`audio_events.rs`), Windows `WlanRegisterNotification` Wi-Fi scans (`wifi.rs`), WinRT Bluetooth `DeviceWatcher` hooks gated strictly by radio-on state (`bluetooth.rs`), and Win32 hotkeys / fullscreen hooks / `wevtapi` WebAuthN & Biometrics subscriptions (`native_events.rs`) are pushed via OS callbacks with zero background polling loops when features are off or idle. Hardware telemetry (`sys_stats.rs`) polls only when hovered or open in Control Deck (skipping PDH GPU/Disk queries unless requested), and WASAPI loopback FFT (`visualizer.rs`) auto-suspends whenever audio pauses, Smart Mode fullscreen hides the island, or a non-visualizer view is active.
-- **Privacy & Local-First Storage**: Zero analytics or tracking telemetry. Settings stay in WebView2 `localStorage` (`inex.settings.v1`), Quick Notes save locally as plain Markdown + PNG files, and Screen Time & app icon caches live in `%LOCALAPPDATA%`. Network requests are limited to optional widget/feature lookups over CSP-allowlisted HTTPS endpoints (`open-meteo.com`, `wttr.in`, `nominatim.openstreetmap.org`, and IP geolocation fallbacks for Weather/City/Prayer; `speed.cloudflare.com` for manual Speed Test), Rust `webget.rs` allowlisted widget feeds (`open.er-api.com`, `api.coingecko.com`, `query1.finance.yahoo.com`), Google Fonts stylesheets, and `tauri-plugin-updater` release checks on GitHub Releases. P2P Quick Share operates strictly over the local LAN, and browser launches validate `http(s)://` URLs without shell interpolation.
-
-For deeper component diagrams and module responsibilities, see [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
+For deeper component details, see [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -204,8 +202,8 @@ npm run build
 ```
 
 The compiled release installers are generated in:
-- `src-tauri/target/release/bundle/nsis/Inex Island_1.2.7_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/Inex Island_1.2.7_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/Inex Island_1.2.8_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/Inex Island_1.2.8_x64_en-US.msi`
 
 ---
 

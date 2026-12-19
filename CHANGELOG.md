@@ -2,6 +2,14 @@
 
 All notable changes to Inex Island are documented in this file.
 
+## [1.2.8] - 2026-12-19
+
+### Changed & Fixed
+- **Equalizer & WebView2 CPU Reduction (`equalizer.css`, `equalizer/index.ts`, `01-base-and-notch.css`, `shared.ts`, `visualizer.rs`)**: Removed continuous 60/120 Hz CSS transitions on `#c-eq span` while keeping uniform `2px` bars and `will-change: transform`, replaced the blurred `.c-media-disc.glow` `box-shadow` with a crisp colored border/ring, cached `shared.ts` `load()` and equalizer settings subscriptions to eliminate repeated `localStorage`/`JSON.parse` work on audio ticks, and updated `visualizer.rs` to run one FFT over a ring buffer per emit cycle.
+- **Scoped Native Hooks & Media Source Caching (`native_events.rs`, `media.rs`, `island_window.rs`, `main.rs`, `settings_win.rs`)**: Scoped WinEvent hooks to the foreground window's thread, dropped noisy `EVENT_OBJECT_SHOW`/`EVENT_SYSTEM_MOVESIZESTART` subscriptions and redundant settle threads, cached browser media source lookups before calling `EnumWindows`, removed repeated `trim_working_set()` calls on compact collapse, and unified low-memory gating via `sync_webview_low_memory`.
+- **Control Deck Open Stagger (`menu/index.ts`)**: Staggered backend calls (`wifi_backend`, `bt_backend`, `refreshRadios`, `refreshMic`, `get_system_brightness`, and `spotlight:warmup`) after opening Control Deck.
+- **Documentation & Cleanup (`README.md`, `src-tauri/src/*`, `src/js/*`)**: Simplified `README.md` to list actual features without performance guarantees, removed dead declarations (`RemoveClipboardFormatListener`, `EVENT_SYSTEM_MOVESIZESTART`, `is_view_compact`), deduplicated hook helpers in `native_events.rs`, and trimmed verbose comments.
+
 ## [1.2.7] - 2026-12-17
 
 ### Changed & Fixed

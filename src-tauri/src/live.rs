@@ -4,7 +4,7 @@
 //   * media_watcher : track, play/pause or player changed      -> "media-changed"
 //                     seek / position changed in the player    -> "media-timeline-changed"
 // (fullscreen, power, lock, clipboard ... live in native_events.rs; volume / mic mute in audio_events.rs)
-// Current Wi-Fi name + signal are retrieved directly via the native WLAN API with 0% idle CPU.
+// Current Wi-Fi name and signal are read via the Windows WLAN API.
 
 use std::sync::atomic::{AtomicBool, AtomicI8, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -152,9 +152,7 @@ fn adapter_changed(app: &AppHandle, name: &str, present: bool) {
     let _ = app.emit("radio-changed", ());
 }
 
-/// Radio on/off (Wi-Fi, Bluetooth) AND adapter hot-plug, all from Windows events: zero polling.
-/// A DeviceWatcher on the radio selector fires when an adapter appears or disappears; each burst of events
-/// triggers one re-scan of the radios.
+/// Radio state and adapter hot-plug watcher driven by Windows device events.
 #[cfg(target_os = "windows")]
 fn radio_watcher(app: AppHandle) {
     use std::sync::mpsc;

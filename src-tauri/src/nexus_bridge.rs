@@ -1,16 +1,7 @@
 use tauri::{AppHandle, Emitter};
 
-// Named pipe `\\.\pipe\InexIslandNexus`: Nexus Assistant -> Inex Island
-// Passive receiver: Nexus pushes voice lifecycle events ("wake", "thinking", "done", "fail", "cancel"; optional "level" 0..1)
-// and Nexus Share events ("share_start", "share_progress", "share_done", "share_fail").
-// Zero polling: uses Overlapped NamedPipe I/O with WaitForSingleObject.
-//
-// Hardening:
-//  * first instance created with FILE_FLAG_FIRST_PIPE_INSTANCE (prevents squatting)
-//  * PIPE_ACCESS_INBOUND (island only reads, cannot write) + PIPE_REJECT_REMOTE_CLIENTS
-//  * immediate instance recreation on connection (no dropped event window)
-//  * readers use FILE_FLAG_OVERLAPPED + WaitForSingleObject with a 2s deadline
-//  * forwards valid JSON lines to "nexus-share" (when event == "nexus_share") or "nexus-voice"
+// Reads newline-delimited JSON from \\.\pipe\InexIslandNexus (inbound-only, local clients only)
+// and forwards payloads to "nexus-share" or "nexus-voice".
 
 #[cfg(any(target_os = "windows", test))]
 pub(crate) fn route_event_name(clean_json: &str) -> &'static str {

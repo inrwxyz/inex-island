@@ -1,15 +1,4 @@
-//! Native Windows Event Watcher for Inex Island.
-//!
-//! Replaces polling with 100% native Windows event-driven callbacks:
-//!   1. AddClipboardFormatListener    -> WM_CLIPBOARDUPDATE   (Clipboard Copy)
-//!   2. WM_POWERBROADCAST             -> Power / Battery / Charger / Resume events
-//!   3. SetWinEventHook               -> Fullscreen (Smart Mode) & Credential prompts
-//!   4. EvtSubscribe (wevtapi)        -> Live WebAuthN (Passkey) & Biometric verification results
-//!   5. WM_DISPLAYCHANGE              -> Fullscreen re-check after a resolution / monitor change
-//!   6. WM_QUERYENDSESSION/ENDSESSION -> Windows shutting down / logging off
-//!   7. RegisterPowerSettingNotification -> exact battery % and AC/DC source changes
-//!
-//! Result: 0.0% CPU when idle!
+//! Windows event listeners for clipboard, power, display, hotkeys, fullscreen, and auth logs.
 
 #![cfg(target_os = "windows")]
 
@@ -24,8 +13,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 #[link(name = "user32")]
 extern "system" {
     fn AddClipboardFormatListener(hwnd: isize) -> i32;
-    #[allow(dead_code)]
-    fn RemoveClipboardFormatListener(hwnd: isize) -> i32;
     fn RegisterHotKey(hwnd: HWND, id: i32, fs_modifiers: u32, vk: u32) -> i32;
     fn UnregisterHotKey(hwnd: HWND, id: i32) -> i32;
     fn SetWinEventHook(
@@ -108,7 +95,6 @@ const WM_QUERYENDSESSION: u32 = 0x0011;
 const WM_ENDSESSION: u32 = 0x0016;
 
 const EVENT_SYSTEM_FOREGROUND: u32 = 0x0003;
-const EVENT_SYSTEM_MOVESIZESTART: u32 = 0x000A;
 const EVENT_SYSTEM_MOVESIZEEND: u32 = 0x000B;
 const EVENT_SYSTEM_MINIMIZESTART: u32 = 0x0016;
 const EVENT_SYSTEM_MINIMIZEEND: u32 = 0x0017;
@@ -122,10 +108,11 @@ const VK_ESCAPE: i32 = 0x1B;
 
 static GLOBAL_APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static WIN_HOOK: AtomicIsize = AtomicIsize::new(0);
-// Bound strictly to the current foreground window's thread (see rehook_location)
+// Hooks scoped to the foreground window's thread
 static LOC_HOOK: AtomicIsize = AtomicIsize::new(0);
-static OBJ_HOOK: AtomicIsize = AtomicIsize::new(0);
-static EVT_SUBS: Mutex<[isize; 2]> = Mutex::new([0, 0]);
+static OBJ_DESTROY_HOOK: AtomicIsize = AtomicIsize::new(0);
+static OBJ_HIDE_HOOK: AtomicIsize = AtomicIsize::new(0);
+static EVT_SUBS: Mutex<[isize; 2]> = Mutex::new([0, 0]); // keep EvtSubscribe handles open
 static KIND_BIO: u8 = 0;
 static KIND_WEBAUTHN: u8 = 1;
 
@@ -134,7 +121,16 @@ static PROMPT_HWND: AtomicIsize = AtomicIsize::new(0);
 static WEBAUTHN_DEPTH: AtomicUsize = AtomicUsize::new(0);
 static LAST_FS: AtomicBool = AtomicBool::new(false);
 static LAST_FS_HWND: AtomicIsize = AtomicIsize::new(0);
+static LAST_FG_HWND: AtomicIsize = AtomicIsize::new(0);
 static SETTLE_PENDING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn should_recheck_on_object_event(
+    hwnd_val: isize,
+    fs_target: isize,
+    fg_target: isize,
+) -> bool {
+    hwnd_val != 0 && (hwnd_val == fs_target || hwnd_val == fg_target)
+}
 
 /// Set by WM_QUERYENDSESSION (Windows is about to shut down / log off), cleared if it is cancelled.
 pub static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
@@ -182,8 +178,7 @@ fn recheck_fullscreen() {
     }
 }
 
-/// Coalesced one-shot settle check (90ms, ZERO loop) so DWM window close/hide animations
-/// never leave Smart Hide stuck after a fullscreen app exits directly.
+// One-shot settle check so close/hide animations don't leave Smart Hide stuck.
 fn schedule_fullscreen_settle() {
     if SETTLE_PENDING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -432,46 +427,42 @@ unsafe extern "system" fn main_window_subclass(
     DefSubclassProc(hwnd, msg, wparam, lparam)
 }
 
-/// Bind lightweight window hooks strictly to the current foreground window's process.
+unsafe fn unhook_slot(slot: &AtomicIsize) {
+    let old = slot.swap(0, Ordering::Relaxed);
+    if old != 0 {
+        let _ = UnhookWinEvent(old);
+    }
+}
+
+unsafe fn hook_thread_event(event: u32, tid: u32) -> isize {
+    SetWinEventHook(
+        event,
+        event,
+        0,
+        win_event_proc,
+        0,
+        tid,
+        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+    )
+}
+
+// Keep WinEvent hooks on the foreground window's UI thread only.
 unsafe fn rehook_location(hwnd: HWND) {
-    let old_loc = LOC_HOOK.swap(0, Ordering::Relaxed);
-    if old_loc != 0 {
-        let _ = UnhookWinEvent(old_loc);
-    }
-    let old_obj = OBJ_HOOK.swap(0, Ordering::Relaxed);
-    if old_obj != 0 {
-        let _ = UnhookWinEvent(old_obj);
-    }
+    unhook_slot(&LOC_HOOK);
+    unhook_slot(&OBJ_DESTROY_HOOK);
+    unhook_slot(&OBJ_HIDE_HOOK);
     if hwnd == HWND::default() {
         return;
     }
     let mut pid = 0u32;
     let tid = GetWindowThreadProcessId(hwnd, Some(&mut pid));
-    if pid == 0 && tid == 0 {
+    if tid == 0 {
         return;
     }
-    let hook_tid = if pid != 0 { 0 } else { tid };
-    let h_loc = SetWinEventHook(
-        EVENT_OBJECT_LOCATIONCHANGE,
-        EVENT_OBJECT_LOCATIONCHANGE,
-        0,
-        win_event_proc,
-        pid,
-        hook_tid,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-    );
-    LOC_HOOK.store(h_loc, Ordering::Relaxed);
-
-    let h_obj = SetWinEventHook(
-        EVENT_OBJECT_DESTROY,
-        EVENT_OBJECT_HIDE,
-        0,
-        win_event_proc,
-        pid,
-        hook_tid,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-    );
-    OBJ_HOOK.store(h_obj, Ordering::Relaxed);
+    LOC_HOOK.store(hook_thread_event(EVENT_OBJECT_LOCATIONCHANGE, tid), Ordering::Relaxed);
+    // Hook DESTROY and HIDE separately to skip EVENT_OBJECT_SHOW (0x8002).
+    OBJ_DESTROY_HOOK.store(hook_thread_event(EVENT_OBJECT_DESTROY, tid), Ordering::Relaxed);
+    OBJ_HIDE_HOOK.store(hook_thread_event(EVENT_OBJECT_HIDE, tid), Ordering::Relaxed);
 }
 
 unsafe fn sync_prompt_state(candidate: HWND) {
@@ -519,12 +510,13 @@ unsafe extern "system" fn win_event_proc(
         }
         let h_val = hwnd.0 as isize;
         let fs_target = LAST_FS_HWND.load(Ordering::Acquire);
-        if h_val == fs_target || LAST_FS.load(Ordering::Acquire) {
+        let fg_target = LAST_FG_HWND.load(Ordering::Acquire);
+        if should_recheck_on_object_event(h_val, fs_target, fg_target) {
             recheck_fullscreen();
             schedule_fullscreen_settle();
         }
         let p_target = PROMPT_HWND.load(Ordering::Acquire);
-        if LAST_PROMPT.load(Ordering::Acquire) && (h_val == p_target || h_val != 0) {
+        if LAST_PROMPT.load(Ordering::Acquire) && (h_val == p_target || h_val == fg_target) {
             let fg = GetForegroundWindow();
             if fg == HWND::default() || fg == hwnd || !check_is_credential_prompt(fg) {
                 sync_prompt_state(if fg == hwnd { HWND::default() } else { fg });
@@ -533,7 +525,7 @@ unsafe extern "system" fn win_event_proc(
         return;
     }
 
-    // Ignore EVENT_OBJECT_SHOW (between DESTROY and HIDE) or non-window objects
+    // Ignore other object events
     if event != EVENT_OBJECT_LOCATIONCHANGE
         && event != EVENT_SYSTEM_FOREGROUND
         && event != EVENT_SYSTEM_MINIMIZESTART
@@ -562,13 +554,11 @@ unsafe extern "system" fn win_event_proc(
         static LOC_CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
         let now_ms = LOC_CLOCK.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
         let prev_ms = LAST_LOC_MS.load(Ordering::Relaxed);
-        if now_ms.saturating_sub(prev_ms) < 80 {
-            schedule_fullscreen_settle();
+        if now_ms.saturating_sub(prev_ms) < 160 {
             return;
         }
         LAST_LOC_MS.store(now_ms, Ordering::Relaxed);
         recheck_fullscreen();
-        schedule_fullscreen_settle();
         return;
     }
     if event == EVENT_SYSTEM_MINIMIZESTART
@@ -582,6 +572,7 @@ unsafe extern "system" fn win_event_proc(
 
     // EVENT_SYSTEM_FOREGROUND: another window became active (or Desktop/None after close)
     let was_fs = LAST_FS.load(Ordering::Acquire);
+    LAST_FG_HWND.store(hwnd.0 as isize, Ordering::Release);
     rehook_location(hwnd);
     recheck_fullscreen();
     if was_fs && (LAST_FS.load(Ordering::Acquire) || hwnd == HWND::default()) {
@@ -672,7 +663,7 @@ pub fn setup_native_events(app: AppHandle) {
     LAST_FS_HWND.store(init_hwnd, Ordering::Relaxed);
     setup_auth_event_subscriptions();
 
-    // Attach Subclass to Main Window for WTS & Clipboard messages on the UI thread
+    // Subclass the main window for clipboard, power, hotkey, and shutdown messages.
     let app_for_subclass = app.clone();
     let _ = app.run_on_main_thread(move || {
         attach_main_window_subclass(&app_for_subclass);
@@ -722,7 +713,7 @@ pub fn setup_native_events(app: AppHandle) {
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
             );
             let _ = SetWinEventHook(
-                EVENT_SYSTEM_MOVESIZESTART,
+                EVENT_SYSTEM_MOVESIZEEND,
                 EVENT_SYSTEM_MOVESIZEEND,
                 0,
                 win_event_proc,
@@ -831,7 +822,7 @@ pub fn set_notes_hotkey(app: &AppHandle, spec: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_auth_event_xml, parse_shortcut};
+    use super::{parse_auth_event_xml, parse_shortcut, should_recheck_on_object_event};
 
     #[test]
     fn parses_standard_note_shortcuts() {
@@ -869,5 +860,13 @@ mod tests {
 
         let web_fail = "<Event><System><EventID>1005</EventID></System><EventData><Data Name='Error'>0x80090010</Data></EventData></Event>";
         assert_eq!(parse_auth_event_xml(true, web_fail), Some(("webauthn", "fail")));
+    }
+
+    #[test]
+    fn child_or_unrelated_object_events_skip_fullscreen_recheck() {
+        assert!(!should_recheck_on_object_event(0, 100, 200));
+        assert!(!should_recheck_on_object_event(999, 100, 200));
+        assert!(should_recheck_on_object_event(100, 100, 200));
+        assert!(should_recheck_on_object_event(200, 100, 200));
     }
 }

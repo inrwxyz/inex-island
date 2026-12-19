@@ -1,8 +1,8 @@
-//! Clipboard helpers & zero-polling OS screenshot watcher for the island shelf.
+//! Clipboard helpers and OS screenshot directory watcher.
 //!
 //! Only copied text (handled via `get_clipboard_text`) and screenshots (tracked strictly by file
 //! path) are kept in shelf history:
-//!   - `start_screenshot_watch(app)`   : `ReadDirectoryChangesW` kernel notification (0% idle CPU)
+//!   - `start_screenshot_watch(app)`   : `ReadDirectoryChangesW` directory watcher
 //!   - `filter_screenshot_paths(paths)`: retains only existing image files inside the Screenshots dir
 //!   - `filter_existing_paths(paths)`  : drops paths that no longer exist on disk
 //!   - `read_screenshot_bytes(path)`   : raw image bytes for on-demand thumbnail preview (no base64)

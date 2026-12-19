@@ -1,16 +1,5 @@
-//! Audio visualizer for the island.
-//!
-//! Listens to whatever Windows is playing (WASAPI loopback), runs a 512-point
-//! FFT and sends five smoothed band levels (0.18 ..= 1.0) to the UI as the
-//! `audio-visualization` event.
-//!
-//! CPU notes
-//!   * paused (UI says not visible / not playing): the stream is stopped and the thread sleeps on a
-//!     condition variable until the UI turns the visualizer on or Windows reports an audio device
-//!     change (no timer at all);
-//!   * playing: wakes every 20 ms, events go out at most every ~32 ms;
-//!   * silence: wakes every 60 ms for a few seconds (so the UI can fade out), then every 150 ms
-//!     and sends nothing.
+//! System audio visualizer using WASAPI loopback and a 5-band FFT.
+//! Sleeps while paused or hidden and fades to flat on silence.
 
 use rustfft::{num_complex::Complex, Fft, FftPlanner};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,8 +40,7 @@ fn wait_signal(seen: u64) {
     }
 }
 
-/// Called from the Core Audio notification thread: an audio device was added / removed / changed.
-/// `default_output_changed` = the default playback device is a different one now.
+/// Called when Core Audio reports a device change or new default output.
 pub fn device_event(default_output_changed: bool) {
     if default_output_changed {
         OUTPUT_CHANGED.store(true, Ordering::SeqCst);
@@ -66,36 +54,28 @@ pub struct AudioVisualizationData {
 }
 
 #[tauri::command]
-pub fn set_visualizer_active(active: bool) {
+pub fn set_visualizer_active(window: tauri::WebviewWindow, active: bool) {
+    crate::island_window::set_eq_active(&window, active);
     VISUALIZER_ACTIVE.store(active, Ordering::SeqCst);
     signal();
 }
 
-// ───────────────────────────── tuning ─────────────────────────────
-
 const BANDS: usize = 5;
 const FFT_LEN: usize = 512;
-/// Lowest level sent to the UI (it draws this as "bar at rest").
 const FLOOR: f32 = 0.18;
-/// Band amplitude below this counts as silence.
 const SILENCE_AMP: f32 = 0.004;
-/// How fast each band's running peak forgets (per FFT block).
 const PEAK_DECAY: f32 = 0.997;
 const ATTACK: f32 = 0.70;
 const RELEASE: f32 = 0.28;
 
-const POLL_ACTIVE: Duration = Duration::from_millis(28);
+const POLL_ACTIVE: Duration = Duration::from_millis(40);
 const POLL_FADE: Duration = Duration::from_millis(60);
 const POLL_IDLE: Duration = Duration::from_millis(150);
-const EMIT_EVERY: Duration = Duration::from_millis(40);
+const EMIT_EVERY: Duration = Duration::from_millis(38);
 const QUIET_AFTER: Duration = Duration::from_millis(1200);
-/// Flat frames sent after the music stops so the UI can switch itself to "quiet".
 const FLAT_FRAMES: u32 = 60;
-/// Loopback buffer length in 100 ns units (0.5 s).
-const BUFFER_100NS: i64 = 5_000_000;
+const BUFFER_100NS: i64 = 5_000_000; // 0.5 s loopback buffer
 const SILENT_FLAG: u32 = 0x2; // AUDCLNT_BUFFERFLAGS_SILENT
-
-// ───────────────────────────── sample format ─────────────────────────────
 
 #[derive(Clone, Copy)]
 enum Encoding {
@@ -113,8 +93,7 @@ struct Layout {
     encoding: Encoding,
 }
 
-/// Decode the WAVEFORMATEX / WAVEFORMATEXTENSIBLE Windows gave us.
-/// Offsets are those of the documented structs; reads are unaligned-safe.
+// Unaligned read of WAVEFORMATEX / WAVEFORMATEXTENSIBLE fields.
 unsafe fn read_layout(fmt: *const u8) -> Option<Layout> {
     let tag = (fmt as *const u16).read_unaligned();
     let channels = (fmt.add(2) as *const u16).read_unaligned() as usize;
@@ -160,9 +139,6 @@ unsafe fn frame_mono(frame: *const u8, l: &Layout) -> f32 {
     sum / l.channels as f32
 }
 
-// ───────────────────────────── analysis ─────────────────────────────
-
-/// FFT bin range (lo, hi) of each band for this sample rate.
 fn band_bins(rate: u32) -> [(usize, usize); BANDS] {
     const EDGES_HZ: [f32; BANDS + 1] = [60.0, 120.0, 400.0, 1500.0, 5000.0, 16000.0];
     let half = FFT_LEN / 2;
@@ -186,11 +162,12 @@ fn band_bins(rate: u32) -> [(usize, usize); BANDS] {
 struct Analyzer {
     fft: Arc<dyn Fft<f32>>,
     window: Vec<f32>,
+    ring: Vec<f32>,
+    write: usize,
+    filled: usize,
     block: Vec<Complex<f32>>,
-    fill: usize,
     bins: [(usize, usize); BANDS],
     peak: [f32; BANDS],
-    pending: [f32; BANDS],
     level: [f32; BANDS],
     last_loud: Instant,
     last_emit: Instant,
@@ -206,11 +183,12 @@ impl Analyzer {
         Analyzer {
             fft,
             window,
+            ring: vec![0.0; FFT_LEN],
+            write: 0,
+            filled: 0,
             block: vec![Complex::new(0.0, 0.0); FFT_LEN],
-            fill: 0,
             bins: band_bins(rate),
             peak: [0.0; BANDS],
-            pending: [0.0; BANDS],
             level: [FLOOR; BANDS],
             last_loud: Instant::now(),
             last_emit: Instant::now(),
@@ -220,25 +198,34 @@ impl Analyzer {
 
     /// Forget everything about the previous playback.
     fn reset(&mut self) {
-        self.fill = 0;
-        self.pending = [0.0; BANDS];
+        self.ring.fill(0.0);
+        self.write = 0;
+        self.filled = 0;
         self.level = [FLOOR; BANDS];
         self.last_loud = Instant::now();
         self.flat_left = FLAT_FRAMES;
     }
 
     fn push(&mut self, sample: f32) {
-        self.block[self.fill] = Complex::new(sample * self.window[self.fill], 0.0);
-        self.fill += 1;
-        if self.fill == FFT_LEN {
-            self.fill = 0;
-            self.analyse();
+        self.ring[self.write] = sample;
+        self.write = (self.write + 1) % FFT_LEN;
+        if self.filled < FFT_LEN {
+            self.filled += 1;
         }
     }
 
-    fn analyse(&mut self) {
+    // Run one FFT over the latest 512 samples right before emitting.
+    fn analyse(&mut self) -> [f32; BANDS] {
+        let mut out = [0.0f32; BANDS];
+        if self.filled < FFT_LEN {
+            return out;
+        }
+        for i in 0..FFT_LEN {
+            let idx = (self.write + i) % FFT_LEN;
+            self.block[i] = Complex::new(self.ring[idx] * self.window[i], 0.0);
+        }
         self.fft.process(&mut self.block);
-        // amplitude of an equivalent sine wave (Hann window gain = 1/2, two-sided spectrum)
+        // Hann window gain = 0.5 on a two-sided spectrum.
         let scale = 4.0 / FFT_LEN as f32;
         let mut loud = false;
         for b in 0..BANDS {
@@ -257,33 +244,30 @@ impl Analyzer {
                 2 => 0.65,
                 _ => 0.70,
             };
-            let rel = (amp / self.peak[b].max(silence_thresh)).min(1.0).powf(pow);
-            if rel > self.pending[b] {
-                self.pending[b] = rel;
-            }
+            out[b] = (amp / self.peak[b].max(silence_thresh)).min(1.0).powf(pow);
         }
         if loud {
             self.last_loud = Instant::now();
         }
+        out
     }
 
     fn quiet(&self) -> bool {
         self.last_loud.elapsed() > QUIET_AFTER
     }
 
-    /// Smooth towards the newest peaks; returns the levels to send, if any.
     fn tick(&mut self) -> Option<[f32; BANDS]> {
         if self.last_emit.elapsed() < EMIT_EVERY {
             return None;
         }
         self.last_emit = Instant::now();
+        let peaks = self.analyse();
 
         let mut flat = true;
         for b in 0..BANDS {
-            let target = FLOOR + (1.0 - FLOOR) * self.pending[b];
+            let target = FLOOR + (1.0 - FLOOR) * peaks[b];
             let k = if target > self.level[b] { ATTACK } else { RELEASE };
             self.level[b] = (self.level[b] + (target - self.level[b]) * k).clamp(FLOOR, 1.0);
-            self.pending[b] = 0.0;
             if self.level[b] > FLOOR + 0.01 {
                 flat = false;
             }
@@ -300,9 +284,6 @@ impl Analyzer {
     }
 }
 
-// ───────────────────────────── capture ─────────────────────────────
-
-/// Read every packet that is waiting and feed it to the analyzer.
 unsafe fn drain(capture: &IAudioCaptureClient, layout: &Layout, an: &mut Analyzer) -> Result<(), String> {
     loop {
         let waiting = capture
@@ -328,8 +309,7 @@ unsafe fn drain(capture: &IAudioCaptureClient, layout: &Layout, an: &mut Analyze
     }
 }
 
-/// One capture session on the current default output device.
-/// Returns Err when the device goes away or changes; the caller starts a new one.
+// Runs one capture session; returns Err when the default device changes so the caller restarts.
 fn run_session(app: &AppHandle) -> Result<(), String> {
     unsafe {
         let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
@@ -434,4 +414,28 @@ pub fn setup_audio_visualization(app: AppHandle) {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Analyzer, FFT_LEN, FLOOR};
+
+    #[test]
+    fn analyzer_runs_fft_from_ring_buffer_and_stays_in_bounds() {
+        let mut an = Analyzer::new(48_000);
+        // Before 512 samples are queued, output stays at floor.
+        an.last_emit = std::time::Instant::now() - std::time::Duration::from_millis(100);
+        let empty = an.tick().expect("expected tick after EMIT_EVERY");
+        assert!(empty.iter().all(|&v| (FLOOR..=1.0).contains(&v)));
+
+        // Feed a 440 Hz tone exceeding one FFT window and verify finite bounded output.
+        for i in 0..(FFT_LEN * 2) {
+            let s = (2.0 * std::f32::consts::PI * 440.0 * i as f32 / 48_000.0).sin() * 0.5;
+            an.push(s);
+        }
+        an.last_emit = std::time::Instant::now() - std::time::Duration::from_millis(100);
+        let levels = an.tick().expect("expected active tone tick");
+        assert!(levels.iter().all(|&v| v.is_finite() && (FLOOR..=1.0).contains(&v)));
+        assert!(levels.iter().any(|&v| v > FLOOR + 0.05));
+    }
 }
