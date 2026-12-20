@@ -467,16 +467,6 @@ export function prQuiet(q: boolean): void {
   prEl('c-alarm-box')?.classList.toggle('pr-quiet', !!q);
 }
 
-export function prMute(): void {
-  prStopAudio();
-  prQuiet(true);
-  prEl('btn-alarm-snooze')?.classList.add('hidden');
-  const tok = prayer.cardTok;
-  setTimeout(() => {
-    if (tok === prayer.cardTok && appState.alarmActive) dismissTimerAlarm();
-  }, 600);
-}
-
 export function prAnnounce(ev: PrayerEvent, preview?: boolean): void {
   const c = prCfg();
   const snd = c.adhanSound || 'madinah';
@@ -504,9 +494,8 @@ export function prAnnounce(ev: PrayerEvent, preview?: boolean): void {
   if (ownCard) {
     triggerTimerAlarm({
       kind: 'prayer', silent: true, title, sub,
-      snooze: sound, snoozeLabel: 'Mute', snoozeTitle: 'Silence the sound', dismissLabel: 'Dismiss',
+      snooze: false, dismissLabel: 'Dismiss',
       ms: cardMs,
-      onSnooze: prMute,
       onDismiss: () => {
         if (tok === prayer.cardTok) {
           prStopAudio();
@@ -519,7 +508,7 @@ export function prAnnounce(ev: PrayerEvent, preview?: boolean): void {
 
   if (sound) {
     prStopAudio();
-    // Play full alarm sound end-to-end and repeat sequentially until Dismiss, Mute, or card timeout.
+    // Play full alarm sound end-to-end and repeat sequentially until Dismiss or card timeout.
     if (ownCard) {
       prStartLoop();
     } else {

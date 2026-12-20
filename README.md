@@ -70,7 +70,7 @@ Two distinct layouts, switchable from Settings:
 - Windows Media Integration: Reads title, artist, playback status, timeline progress, duration, and album art from active media sessions (Spotify, YouTube / Chrome browsers, media players).
 - 5-band audio visualizer driven by WASAPI loopback audio; pauses when media stops, when Smart Mode hides the island, or on views without equalizer bars.
 - Real-time volume and mute synchronization across Windows audio sessions.
-- Audio output switcher: Matched-size, flicker-free switching between default playback devices, synchronized with Classic/Glass media theme.
+- Audio output switcher: Switches between default playback devices, synchronized with the Classic/Glass media theme.
 - Hardware brightness control with backend detection (`Wmi` on laptops, `Ddc` on desktop monitors, or `Gamma` fallback), synced with Windows brightness controls.
 
 ### Connectivity & File Transfer
