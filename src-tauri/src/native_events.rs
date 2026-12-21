@@ -122,7 +122,36 @@ static WEBAUTHN_DEPTH: AtomicUsize = AtomicUsize::new(0);
 static LAST_FS: AtomicBool = AtomicBool::new(false);
 static LAST_FS_HWND: AtomicIsize = AtomicIsize::new(0);
 static LAST_FG_HWND: AtomicIsize = AtomicIsize::new(0);
+static LAST_ZOOMED_HWND: AtomicIsize = AtomicIsize::new(0);
+static LAST_ZOOMED: AtomicBool = AtomicBool::new(false);
 static SETTLE_PENDING: AtomicBool = AtomicBool::new(false);
+static SETTLE_DEADLINE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static EVENT_CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+const LOC_THROTTLE_MS: u64 = 80;
+const FULLSCREEN_SETTLE_MS: u64 = 180;
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LocationChangeAction {
+    RecheckNowAndSettle,
+    SettleOnly,
+}
+
+fn event_clock_ms() -> u64 {
+    EVENT_CLOCK.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
+}
+
+pub(crate) fn location_change_action(
+    zoomed_changed: bool,
+    elapsed_ms: u64,
+    throttle_ms: u64,
+) -> LocationChangeAction {
+    if zoomed_changed || elapsed_ms >= throttle_ms {
+        LocationChangeAction::RecheckNowAndSettle
+    } else {
+        LocationChangeAction::SettleOnly
+    }
+}
 
 pub(crate) fn should_recheck_on_object_event(
     hwnd_val: isize,
@@ -178,8 +207,10 @@ fn recheck_fullscreen() {
     }
 }
 
-// One-shot settle check so close/hide animations don't leave Smart Hide stuck.
+// Coalesced trailing one-shot settle check so maximize/close animations always land on final state.
 fn schedule_fullscreen_settle() {
+    let deadline = event_clock_ms().saturating_add(FULLSCREEN_SETTLE_MS);
+    SETTLE_DEADLINE_MS.store(deadline, Ordering::Release);
     if SETTLE_PENDING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
@@ -187,7 +218,14 @@ fn schedule_fullscreen_settle() {
         return;
     }
     std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_millis(90));
+        loop {
+            let now = event_clock_ms();
+            let target = SETTLE_DEADLINE_MS.load(Ordering::Acquire);
+            if now >= target {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(target - now));
+        }
         SETTLE_PENDING.store(false, Ordering::Release);
         recheck_fullscreen();
     });
@@ -414,6 +452,7 @@ unsafe extern "system" fn main_window_subclass(
         WM_ENDSESSION => {
             if wparam.0 != 0 {
                 // Windows is really shutting down: stop at once so no helper process starts now
+                crate::volume::unmute_mic_if_muted_by_app();
                 let app = GLOBAL_APP.lock().ok().and_then(|g| g.clone());
                 if let Some(app) = app {
                     app.exit(0);
@@ -550,15 +589,23 @@ unsafe extern "system" fn win_event_proc(
         if hwnd != fg && GetAncestor(hwnd, GA_ROOT) != fg {
             return;
         }
+        let fg_val = fg.0 as isize;
+        let zoomed = windows::Win32::UI::WindowsAndMessaging::IsZoomed(fg).as_bool();
+        let zoomed_changed = LAST_ZOOMED_HWND.swap(fg_val, Ordering::AcqRel) != fg_val
+            || LAST_ZOOMED.swap(zoomed, Ordering::AcqRel) != zoomed;
         static LAST_LOC_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        static LOC_CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        let now_ms = LOC_CLOCK.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
+        let now_ms = event_clock_ms();
         let prev_ms = LAST_LOC_MS.load(Ordering::Relaxed);
-        if now_ms.saturating_sub(prev_ms) < 160 {
-            return;
+        match location_change_action(zoomed_changed, now_ms.saturating_sub(prev_ms), LOC_THROTTLE_MS) {
+            LocationChangeAction::RecheckNowAndSettle => {
+                LAST_LOC_MS.store(now_ms, Ordering::Relaxed);
+                recheck_fullscreen();
+                schedule_fullscreen_settle();
+            }
+            LocationChangeAction::SettleOnly => {
+                schedule_fullscreen_settle();
+            }
         }
-        LAST_LOC_MS.store(now_ms, Ordering::Relaxed);
-        recheck_fullscreen();
         return;
     }
     if event == EVENT_SYSTEM_MINIMIZESTART
@@ -572,7 +619,13 @@ unsafe extern "system" fn win_event_proc(
 
     // EVENT_SYSTEM_FOREGROUND: another window became active (or Desktop/None after close)
     let was_fs = LAST_FS.load(Ordering::Acquire);
-    LAST_FG_HWND.store(hwnd.0 as isize, Ordering::Release);
+    let fg_val = hwnd.0 as isize;
+    LAST_FG_HWND.store(fg_val, Ordering::Release);
+    LAST_ZOOMED_HWND.store(fg_val, Ordering::Release);
+    LAST_ZOOMED.store(
+        hwnd != HWND::default() && windows::Win32::UI::WindowsAndMessaging::IsZoomed(hwnd).as_bool(),
+        Ordering::Release,
+    );
     rehook_location(hwnd);
     recheck_fullscreen();
     if was_fs && (LAST_FS.load(Ordering::Acquire) || hwnd == HWND::default()) {
@@ -822,7 +875,10 @@ pub fn set_notes_hotkey(app: &AppHandle, spec: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_auth_event_xml, parse_shortcut, should_recheck_on_object_event};
+    use super::{
+        location_change_action, parse_auth_event_xml, parse_shortcut,
+        should_recheck_on_object_event, LocationChangeAction,
+    };
 
     #[test]
     fn parses_standard_note_shortcuts() {
@@ -868,5 +924,21 @@ mod tests {
         assert!(!should_recheck_on_object_event(999, 100, 200));
         assert!(should_recheck_on_object_event(100, 100, 200));
         assert!(should_recheck_on_object_event(200, 100, 200));
+    }
+
+    #[test]
+    fn maximize_toggle_bypasses_throttle_and_bursts_schedule_trailing_settle() {
+        assert_eq!(
+            location_change_action(true, 0, 80),
+            LocationChangeAction::RecheckNowAndSettle
+        );
+        assert_eq!(
+            location_change_action(false, 80, 80),
+            LocationChangeAction::RecheckNowAndSettle
+        );
+        assert_eq!(
+            location_change_action(false, 12, 80),
+            LocationChangeAction::SettleOnly
+        );
     }
 }

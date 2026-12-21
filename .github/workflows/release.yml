@@ -59,15 +59,13 @@ jobs:
           releaseBody: |
             ## Inex Island v__VERSION__
 
-            ### ✨ What's New in v__VERSION__
-            - 🎯 **Primary-Monitor Smart Mode & Clean Curved Ears (`island_window.rs`, `01-base-and-notch.css`, `08-deck-expanded-menu.css`, `startup.ts`)**: Locked island positioning and fullscreen detection strictly to the primary display (`MONITORINFOF_PRIMARY`), ignored fixed-window cursor events while hidden, removed curved-notch `1px` border steps and transparent-deck seams, eliminated post-transition `pixelSnap()` horizontal jumps, and smoothed `--spring-pop` transitions.
-            - 🎙️ **5-Band Nexus Voice Animations & Compact `92×92` Card (`animations/voice/`, `06-dynamic-island-huds.css`, `toasts-locker/index.ts`)**: Added Orbit Flow, Ribbon Vortex, and Prism Turbine 5-band voice styles with live mic response, protected the `92×92` floating Voice/Biometric card over active Focus Timers (`timer-live`), and synced curved-ear reveal after close attach.
-            - 🎛️ **Unified `192×31` HUDs, Capsule Tooltips & Decoupled Inex Drop (`06-dynamic-island-huds.css`, `07-quick-share-inex-drop.css`, `tooltip.ts`, `tray/index.ts`, `quick-share.ts`, `bluetooth.rs`)**: Unified compact BT/Charge/Toast/Transfer/Alarm/Prayer HUDs to `192×31` with inline pause control, added capsule tooltips excluding Weather chips, hid compact tray/peer badges, routed direct Inex Drop drops straight to Quick Share/P2P without mutating File Tray, and hardened Quick Share auto-resume + container BT battery lookup.
-            - 🎵 **Smooth 5-Band Equalizer & Animations Enabled by Default (`equalizer.css`, `equalizer/index.ts`, `shared.ts`, `settings/`)**: Integer `2px` bar layout under `shouldActivateVisualizer` gating, animations (`tray`, `receive`, `send`) enabled by default with live visual chooser cards, and `nexus_bridge.rs` compact share progress integration.
-            - ☀️ **Exclusive Brightness Detection & Zero-Loop Sync (`brightness.rs`, `installer-hooks.nsh`, `brightness/`, `menu/`)**: Detects `Wmi` (with fixed `WmiSetBrightness` args), `Ddc`, or `Gamma` once after install with zero polling loops and instant Windows/Fn-key slider sync.
-            - ⏱️ **Screen Time Off-State Persistence & Zero Idle CPU (`screentime.rs`, `shared.ts`, `widgets/`, `settings/screentime.ts`)**: Preserves disabled state across reloads, shows `"Screen time is off"` cleanly while retaining saved logs, and suspends the background tracker via `Condvar` at 0% idle CPU.
+            ### What's Changed
+            - **Compact Album Art Glow & Borderless Frame (`01-base-and-notch.css`)**: Restored the soft `.c-media-disc.glow` `box-shadow` and removed the `1px` border around loaded album artwork.
+            - **Smart Mode Maximize & Restore (`native_events.rs`)**: Bypassed the `EVENT_OBJECT_LOCATIONCHANGE` throttle when `IsZoomed` changes and added a coalesced trailing one-shot settle check (`180ms`) for window animations.
+            - **Removed Low-Memory Switching (`main.ts`, `island_window.rs`, `main.rs`, `settings_win.rs`, `visualizer.rs`, `Cargo.toml`)**: Dropped `SetMemoryUsageTargetLevel(LOW)` toggling, `trim_working_set()`, and unused `webview2-com` / `windows_core_062` dependencies while continuing to destroy the Settings window on close.
+            - **Mic Auto-Unmute on Exit & Classic Menu Sync (`volume.rs`, `audio_events.rs`, `main.rs`, `settings_win.rs`, `native_events.rs`, `menu/index.ts`)**: Unmutes the default microphone on Quit, Restart, Exit, and shutdown when muted by Inex Island, and keeps Classic Menu's mic button synced with live state.
 
-            ### 📦 Installation
+            ### Installation
             Download `Inex Island___VERSION___x64-setup.exe` below and run the installer.
           releaseDraft: false
           prerelease: false

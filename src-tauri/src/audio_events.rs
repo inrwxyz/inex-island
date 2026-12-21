@@ -41,6 +41,7 @@ impl IAudioEndpointVolumeCallback_Impl for VolumeCallback_Impl {
         let d = unsafe { &*pnotify };
         let muted = d.bMuted.as_bool();
         if self.capture {
+            crate::volume::note_external_mic_mute(muted);
             let _ = self.app.emit("mic-muted-changed", serde_json::json!({ "muted": muted }));
         } else {
             let level = (d.fMasterVolume * 100.0).round() as i32;
@@ -124,6 +125,7 @@ unsafe fn attach(en: &IMMDeviceEnumerator, app: &AppHandle, capture: bool) -> Op
         Some(a) => {
             let muted = a.vol.GetMute().map(|b| b.as_bool()).unwrap_or(false);
             if capture {
+                crate::volume::note_external_mic_mute(muted);
                 let _ = app.emit("mic-muted-changed", serde_json::json!({ "muted": muted }));
             } else if let Ok(v) = a.vol.GetMasterVolumeLevelScalar() {
                 let level = (v * 100.0).round() as i32;

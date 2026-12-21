@@ -357,7 +357,7 @@ function aboutPage(): string {
         <div class="ab-name">Inex Island</div>
         <div class="ab-tag">A Dynamic Island and control center for Windows</div>
         <div class="ab-chips">
-          <span class="ab-chip v" id="about-ver-text">Version 1.2.8</span>
+          <span class="ab-chip v" id="about-ver-text">Version 1.2.9</span>
           <span class="ab-chip">Tauri 2</span>
           <span class="ab-chip">Rust</span>
           <span class="ab-chip">GPLv3</span>

@@ -624,7 +624,7 @@ body {
   overflow: hidden;
   padding: 0;
   background: rgba(var(--notch-fg-rgb, 245, 245, 247), 0.14);
-  border: 1px solid rgba(var(--notch-fg-rgb, 245, 245, 247), 0.35);
+  border: 0;
   color: inherit;
   display: flex;
   align-items: center;
@@ -632,9 +632,11 @@ body {
   cursor: pointer;
   flex: none;
 }
+.c-media-disc:has(.art-img:not(.hidden)) {
+  background: transparent;
+}
 .c-media-disc.glow {
-  border-color: var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.65));
-  box-shadow: 0 0 0 1px var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.28));
+  box-shadow: 0 0 8px 1px var(--thumb-glow, rgba(var(--notch-fg-rgb, 245, 245, 247), 0.45));
 }
 .art-img {
   width: 100%;

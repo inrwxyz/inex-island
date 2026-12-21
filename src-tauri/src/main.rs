@@ -132,9 +132,6 @@ fn main() {
                     }
                     island_window::start_hit_poller(w.clone(), island_window::FIXED_WIN_W);
                     let _ = w.show();
-                    std::thread::sleep(Duration::from_secs(3));
-                    island_window::sync_webview_low_memory(&w);
-                    island_window::trim_working_set();
                 });
             }
 
@@ -172,10 +169,12 @@ fn main() {
                         std::thread::spawn(move || settings_win::show_settings_window(&h));
                     }
                     "restart" => {
+                        volume::unmute_mic_if_muted_by_app();
                         screentime::save();
                         app.restart();
                     }
                     "quit" => {
+                        volume::unmute_mic_if_muted_by_app();
                         screentime::save();
                         app.exit(0);
                     }
@@ -239,7 +238,6 @@ fn main() {
             spotlight::spotlight_launch,
             island_window::set_island_hit,
             island_window::set_island_hidden,
-            island_window::set_idle_memory_mode,
             island_window::pet_probe,
             settings_win::trigger_companion_demo,
             settings_win::trigger_animation_demo,
@@ -372,6 +370,11 @@ fn main() {
             session_history::get_pc_session_history,
             webget::http_get
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|_app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                volume::unmute_mic_if_muted_by_app();
+            }
+        });
 }

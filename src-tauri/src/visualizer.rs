@@ -54,8 +54,7 @@ pub struct AudioVisualizationData {
 }
 
 #[tauri::command]
-pub fn set_visualizer_active(window: tauri::WebviewWindow, active: bool) {
-    crate::island_window::set_eq_active(&window, active);
+pub fn set_visualizer_active(active: bool) {
     VISUALIZER_ACTIVE.store(active, Ordering::SeqCst);
     signal();
 }

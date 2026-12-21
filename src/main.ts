@@ -24,9 +24,6 @@ import { initPrayer } from './js/features/prayer/index.js';
 import { initNotes } from './js/features/notes/index.js';
 import { initAnimations } from './js/features/animations/index.js';
 import { initGlassMedia } from './js/features/media-glass/index.js';
-import { bus } from './js/core/bus.js';
-import { invokeTauri } from './js/core/tauri.js';
-import { appState } from './js/core/state.js';
 
 const SET = loadSettings();
 applyTheme(SET);
@@ -55,30 +52,3 @@ initPrayer();
 initNotes();
 initAnimations();
 initGlassMedia();
-
-let _idleMemTimer: ReturnType<typeof setTimeout> | 0 = 0;
-function scheduleIdleMemCheck(viewId: string): void {
-  if (_idleMemTimer) {
-    clearTimeout(_idleMemTimer);
-    _idleMemTimer = 0;
-  }
-  if (viewId === 'view-compact') {
-    _idleMemTimer = setTimeout(() => {
-      _idleMemTimer = 0;
-      if (appState.currentView === 'view-compact') {
-        void invokeTauri('set_idle_memory_mode', { low: true });
-      }
-    }, 600);
-  } else {
-    void invokeTauri('set_idle_memory_mode', { low: false });
-  }
-}
-
-bus.on<string>('view:change', (viewId) => {
-  scheduleIdleMemCheck(viewId);
-});
-bus.on<boolean>('media:playback-change', (playing) => {
-  if (!playing && appState.currentView === 'view-compact') {
-    scheduleIdleMemCheck('view-compact');
-  }
-});

@@ -2,6 +2,14 @@
 
 All notable changes to Inex Island are documented in this file.
 
+## [1.2.9] - 2026-12-21
+
+### Changed & Fixed
+- **Compact Album Art Glow & Borderless Frame (`01-base-and-notch.css`)**: Restored the blurred `.c-media-disc.glow` `box-shadow` (`0 0 8px 1px var(--thumb-glow, ...)`) and removed the `1px` border and backing tint when album artwork is visible (`:has(.art-img:not(.hidden))`).
+- **Smart Mode Maximize & Restore Responsiveness (`native_events.rs`)**: Bypassed the `EVENT_OBJECT_LOCATIONCHANGE` throttle when the foreground window's `IsZoomed` state changes and replaced silent drops during window animations with a coalesced trailing one-shot settle check (`180ms`), with unit test coverage.
+- **Removed Low-Memory Switching & Working-Set Trimming (`main.ts`, `island_window.rs`, `main.rs`, `settings_win.rs`, `visualizer.rs`, `Cargo.toml`)**: Removed `SetMemoryUsageTargetLevel(LOW)` toggling, `trim_working_set()`, and unused `webview2-com` / `windows_core_062` dependencies while keeping the Settings window destroyed when closed.
+- **Mic Auto-Unmute on Exit & Classic Menu Sync (`volume.rs`, `audio_events.rs`, `main.rs`, `settings_win.rs`, `native_events.rs`, `menu/index.ts`)**: Tracked app-initiated microphone mutes (`MIC_MUTED_BY_APP`), cleared tracking on external unmutes, automatically unmuted on Quit, Restart, Exit, and Windows shutdown only when muted by Inex Island, and mirrored `window.micMutedState` so Classic Menu's mic button reflects live state.
+
 ## [1.2.8] - 2026-12-19
 
 ### Changed & Fixed

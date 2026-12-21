@@ -176,6 +176,46 @@ fn capture_endpoint() -> Option<windows::Win32::Media::Audio::Endpoints::IAudioE
     }
 }
 
+static MIC_MUTED_BY_APP: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn next_mic_muted_by_app(current: bool, muted: bool, from_app: bool) -> bool {
+    if from_app {
+        muted
+    } else if !muted {
+        false
+    } else {
+        current
+    }
+}
+
+pub(crate) fn should_unmute_mic_on_exit(muted_by_app: bool) -> bool {
+    muted_by_app
+}
+
+pub fn note_external_mic_mute(muted: bool) {
+    let cur = MIC_MUTED_BY_APP.load(std::sync::atomic::Ordering::Acquire);
+    let next = next_mic_muted_by_app(cur, muted, false);
+    if next != cur {
+        MIC_MUTED_BY_APP.store(next, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Unmute the default microphone on exit only when Inex Island muted it.
+pub fn unmute_mic_if_muted_by_app() {
+    let was_by_app = MIC_MUTED_BY_APP.swap(false, std::sync::atomic::Ordering::AcqRel);
+    if !should_unmute_mic_on_exit(was_by_app) {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    unsafe {
+        use windows::Win32::Foundation::BOOL;
+        if let Some(vol) = capture_endpoint() {
+            let _ = vol.SetMute(BOOL::from(false), std::ptr::null());
+        }
+    }
+}
+
 /// Real mute state of the default microphone. None = no capture device.
 #[tauri::command]
 pub async fn get_mic_muted() -> Option<bool> {
@@ -195,10 +235,39 @@ pub async fn set_mic_muted(muted: bool) -> bool {
     unsafe {
         use windows::Win32::Foundation::BOOL;
         if let Some(vol) = capture_endpoint() {
-            return vol.SetMute(BOOL::from(muted), std::ptr::null()).is_ok();
+            let ok = vol.SetMute(BOOL::from(muted), std::ptr::null()).is_ok();
+            if ok {
+                MIC_MUTED_BY_APP.store(
+                    next_mic_muted_by_app(
+                        MIC_MUTED_BY_APP.load(std::sync::atomic::Ordering::Acquire),
+                        muted,
+                        true,
+                    ),
+                    std::sync::atomic::Ordering::Release,
+                );
+            }
+            return ok;
         }
     }
     #[cfg(not(target_os = "windows"))]
     let _ = muted;
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{next_mic_muted_by_app, should_unmute_mic_on_exit};
+
+    #[test]
+    fn tracks_only_app_initiated_mic_mutes_and_clears_on_unmute() {
+        assert!(next_mic_muted_by_app(false, true, true));
+        assert!(!next_mic_muted_by_app(true, false, true));
+        // External mute does not cause Inex Island to force-unmute someone else's mute.
+        assert!(!next_mic_muted_by_app(false, true, false));
+        // External unmute clears our tracking flag.
+        assert!(!next_mic_muted_by_app(true, false, false));
+        assert!(next_mic_muted_by_app(true, true, false));
+        assert!(should_unmute_mic_on_exit(true));
+        assert!(!should_unmute_mic_on_exit(false));
+    }
 }

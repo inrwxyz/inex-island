@@ -31,19 +31,6 @@ pub fn show_settings_window(app: &AppHandle) {
     .focused(true)
     .build()
     {
-        let app_h = app.clone();
-        w.on_window_event(move |ev| {
-            if matches!(ev, tauri::WindowEvent::Destroyed) {
-                let h = app_h.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(500));
-                    if let Some(main_w) = h.get_webview_window("main") {
-                        crate::island_window::sync_webview_low_memory(&main_w);
-                    }
-                    crate::island_window::trim_working_set();
-                });
-            }
-        });
         let _ = w.set_focus();
     }
 }
@@ -67,6 +54,7 @@ pub fn drag_settings(window: WebviewWindow) {
 
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
+    crate::volume::unmute_mic_if_muted_by_app();
     crate::screentime::save();
     app.restart();
 }

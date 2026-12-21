@@ -2,9 +2,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, WebviewWindow};
 
-static LOW_MEM_ACTIVE: AtomicBool = AtomicBool::new(false);
-static VIEW_COMPACT: AtomicBool = AtomicBool::new(true);
-static EQ_ACTIVE: AtomicBool = AtomicBool::new(false);
 static ISLAND_HIDDEN: AtomicBool = AtomicBool::new(false);
 const PREWARM_HALO_PX: f64 = 24.0;
 
@@ -178,84 +175,14 @@ pub fn setup_shelf_drop(app: AppHandle) {
     crate::shelf::setup_shelf_drop(app);
 }
 
-#[cfg(target_os = "windows")]
-pub fn trim_working_set() {
-    use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
-    unsafe {
-        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
-    }
-}
-
-#[cfg(not(target_os = "windows"))]
-pub fn trim_working_set() {}
-
-// Stay in normal memory mode while the equalizer runs so WebView2 caches don't thrash.
-pub(crate) fn desired_low_memory(view_compact: bool, eq_active: bool) -> bool {
-    view_compact && !eq_active
-}
-
-pub fn sync_webview_low_memory(window: &WebviewWindow) {
-    let next_low = desired_low_memory(
-        VIEW_COMPACT.load(Ordering::Acquire),
-        EQ_ACTIVE.load(Ordering::Acquire),
-    );
-    set_webview_low_memory(window, next_low);
-}
-
-pub fn set_eq_active(window: &WebviewWindow, active: bool) {
-    EQ_ACTIVE.store(active, Ordering::Release);
-    sync_webview_low_memory(window);
-}
-
 #[cfg(any(target_os = "windows", test))]
 pub(crate) fn halo_margin_px(scale: f64) -> f64 {
     PREWARM_HALO_PX * scale.max(1.0)
 }
 
-#[cfg(target_os = "windows")]
-pub fn set_webview_low_memory(window: &WebviewWindow, low: bool) {
-    if LOW_MEM_ACTIVE.swap(low, Ordering::AcqRel) == low {
-        return;
-    }
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
-    };
-    let _ = window.with_webview(move |wv| unsafe {
-        if let Ok(core) = wv.controller().CoreWebView2() {
-            if let Ok(wv19) = windows_core_062::Interface::cast::<ICoreWebView2_19>(&core)
-            {
-                let level = if low {
-                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
-                } else {
-                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
-                };
-                let _ = wv19.SetMemoryUsageTargetLevel(level);
-            }
-        }
-    });
-}
-
-#[cfg(not(target_os = "windows"))]
-pub fn set_webview_low_memory(_window: &WebviewWindow, _low: bool) {}
-
-#[tauri::command]
-pub fn set_idle_memory_mode(window: WebviewWindow, low: bool) {
-    VIEW_COMPACT.store(low, Ordering::Release);
-    sync_webview_low_memory(&window);
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{compute_hit_test, desired_low_memory, halo_margin_px, PREWARM_HALO_PX};
-
-    #[test]
-    fn low_memory_follows_compact_view_without_equalizer_thrashing() {
-        assert!(desired_low_memory(true, false));
-        assert!(!desired_low_memory(true, true));
-        assert!(!desired_low_memory(false, false));
-        assert!(!desired_low_memory(false, true));
-    }
+    use super::{compute_hit_test, halo_margin_px, PREWARM_HALO_PX};
 
     #[test]
     fn tight_hover_halo_scales_cleanly() {

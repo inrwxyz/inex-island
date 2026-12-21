@@ -118,6 +118,7 @@ export let micMutedState: boolean | null | undefined = null;
 
 export function renderMic(m: boolean | null | undefined): void {
   micMutedState = m;
+  (window as unknown as { micMutedState?: boolean | null }).micMutedState = m ?? null;
   const none = m === null || m === undefined;
   const mt = document.getElementById('deck-tile-mic');
   if (mt) {

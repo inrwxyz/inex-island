@@ -2014,7 +2014,7 @@ dependencies = [
 
 [[package]]
 name = "inex-island"
-version = "1.2.8"
+version = "1.2.9"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -2037,10 +2037,8 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-updater",
  "tokio",
- "webview2-com",
  "windows 0.58.0",
  "windows-core 0.58.0",
- "windows-core 0.62.2",
  "wmi",
 ]
 
