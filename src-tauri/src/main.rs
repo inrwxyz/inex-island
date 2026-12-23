@@ -257,6 +257,7 @@ fn main() {
             settings_win::open_settings,
             settings_win::close_settings,
             settings_win::drag_settings,
+            settings_win::set_settings_glass,
             sounds::play_alarm_sound,
             sounds::start_alarm_loop,
             sounds::stop_alarm_sound,

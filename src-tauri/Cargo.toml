@@ -1,6 +1,6 @@
 [package]
 name = "inex-island"
-version = "1.2.9"
+version = "1.2.10"
 description = "Inex Island - Dynamic Island & Control Center for Windows"
 authors = ["Inex"]
 license = "GPL-3.0-or-later"
@@ -46,6 +46,8 @@ windows = { version = "0.58", features = [
     "Win32_System_Threading",
     "Win32_Storage_FileSystem",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Controls",
     "Win32_Devices_Display",
     "Win32_UI_WindowsAndMessaging",
     "Win32_Media_Audio",

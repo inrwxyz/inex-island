@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../src/js/core/bus.js';
 import { appState, setAppState } from '../src/js/core/state.js';
@@ -182,5 +184,19 @@ describe('core bus, appState, and settings helpers', () => {
     } finally {
       window.__TAURI__ = prevTauri;
     }
+  });
+
+  it('uses frosted glass Settings tokens without !important or legacy gradients', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../src/settings.css'), 'utf8');
+    expect(css).not.toContain('!important');
+    expect(css).toContain('--win:rgba(243,246,248,.64)');
+    expect(css).toContain('--win:rgba(32,36,38,.56)');
+    expect(css).toContain('--card:rgba(255,255,255,.52)');
+    expect(css).toContain('--card:rgba(255,255,255,.045)');
+    expect(css).toContain('[data-glass="solid"]');
+    expect(css).not.toContain('#f2f2f5');
+    expect(css).not.toContain('#1d1d23');
+    expect(css).not.toContain('rgba(255,170,120');
+    expect(css).not.toContain('rgba(110,130,255');
   });
 });

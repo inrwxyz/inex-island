@@ -2,6 +2,13 @@
 
 All notable changes to Inex Island are documented in this file.
 
+## [1.2.10] - 2026-12-23
+
+### Changed & Added
+- **Frosted Glass Settings Theme (`settings.css`, `settings.html`, `settings.ts`)**: Replaced the legacy opaque dark/light Settings palette, gradients, content-pane border, and active sidebar/card shadows in place with frosted glass dark (`rgba(32,36,38,.56)`) and light (`rgba(243,246,248,.64)`) tokens, neutral translucent cards, and a `[data-glass="solid"]` fallback.
+- **Native Windows Acrylic Backdrop (`settings_win.rs`, `main.rs`, `Cargo.toml`)**: Implemented the `set_settings_glass` Tauri command using `SetWindowCompositionAttribute` (`ACCENT_ENABLE_ACRYLICBLURBEHIND` with alpha `1`), `DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWCP_ROUND`, and `.shadow(true)` without manual frame extension so the frameless Settings window blurs behind it without native caption buttons.
+- **Regression Tests (`tests/settings-state.test.ts`, `settings_win.rs`)**: Added unit tests locking the Settings glass color tokens, fallback rules, zero `!important` usage, and SWCA ABGR tint encoding.
+
 ## [1.2.9] - 2026-12-21
 
 ### Changed & Fixed

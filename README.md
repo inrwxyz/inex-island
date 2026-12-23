@@ -8,7 +8,7 @@ Built with Tauri 2 and Rust.
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows)
 ![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri)
 ![Rust](https://img.shields.io/badge/Rust-2021-DEA584?style=flat-square&logo=rust)
-![Version](https://img.shields.io/badge/version-1.2.9-brightgreen?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.2.10-brightgreen?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)
 
 <br/>
@@ -202,8 +202,8 @@ npm run build
 ```
 
 The compiled release installers are generated in:
-- `src-tauri/target/release/bundle/nsis/Inex Island_1.2.9_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/Inex Island_1.2.9_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/Inex Island_1.2.10_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/Inex Island_1.2.10_x64_en-US.msi`
 
 ---
 

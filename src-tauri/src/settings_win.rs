@@ -4,6 +4,94 @@ use tauri::{
 
 static SETTINGS_OPEN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+#[cfg(target_os = "windows")]
+fn accent_gradient_color(dark: bool) -> u32 {
+    let (r, g, b): (u32, u32, u32) = if dark { (32, 36, 38) } else { (243, 246, 248) };
+    r | (g << 8) | (b << 16) | (1 << 24)
+}
+
+#[cfg(target_os = "windows")]
+fn apply_dwm_glass(window: &WebviewWindow, dark: bool) -> bool {
+    use std::ffi::c_void;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
+    };
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryA};
+
+    #[repr(C)]
+    struct AccentPolicy {
+        accent_state: u32,
+        accent_flags: u32,
+        gradient_color: u32,
+        animation_id: u32,
+    }
+    #[repr(C)]
+    struct WindowCompositionAttribData {
+        attrib: u32,
+        pv_data: *mut c_void,
+        cb_data: usize,
+    }
+    type SetWcaFn = unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> i32;
+
+    let Ok(raw) = window.hwnd() else {
+        return false;
+    };
+    let hwnd = HWND(raw.0 as *mut _);
+    unsafe {
+        let dark_val: i32 = if dark { 1 } else { 0 };
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &dark_val as *const i32 as *const _,
+            std::mem::size_of::<i32>() as u32,
+        );
+        // DWMWCP_ROUND = 2 matches the 8px CSS border-radius on Windows 11.
+        let corner_round: i32 = 2;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corner_round as *const i32 as *const _,
+            std::mem::size_of::<i32>() as u32,
+        );
+        // Apply SWCA acrylic blur without frame extension so custom titlebars keep clean bounds.
+        let lib = LoadLibraryA(windows::core::s!("user32.dll"));
+        let Ok(hmod) = lib else {
+            return false;
+        };
+        let Some(proc_addr) = GetProcAddress(hmod, windows::core::s!("SetWindowCompositionAttribute"))
+        else {
+            return false;
+        };
+        let set_wca: SetWcaFn = std::mem::transmute(proc_addr);
+        let mut policy = AccentPolicy {
+            accent_state: 4, // ACCENT_ENABLE_ACRYLICBLURBEHIND
+            accent_flags: 0,
+            gradient_color: accent_gradient_color(dark),
+            animation_id: 0,
+        };
+        let mut data = WindowCompositionAttribData {
+            attrib: 19, // WCA_ACCENT_POLICY
+            pv_data: &mut policy as *mut _ as *mut c_void,
+            cb_data: std::mem::size_of::<AccentPolicy>(),
+        };
+        set_wca(hwnd, &mut data) != 0
+    }
+}
+
+#[tauri::command]
+pub fn set_settings_glass(window: WebviewWindow, dark: bool) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        apply_dwm_glass(&window, dark)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (window, dark);
+        false
+    }
+}
+
 pub fn show_settings_window(app: &AppHandle) {
     let _guard = SETTINGS_OPEN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(w) = app.get_webview_window("settings") {
@@ -25,12 +113,16 @@ pub fn show_settings_window(app: &AppHandle) {
     .transparent(true)
     .background_color(Color(0, 0, 0, 0))
     .resizable(false)
-    .shadow(false)
+    .shadow(true)
     .skip_taskbar(false)
     .visible(true)
     .focused(true)
     .build()
     {
+        #[cfg(target_os = "windows")]
+        {
+            let _ = apply_dwm_glass(&w, true);
+        }
         let _ = w.set_focus();
     }
 }
@@ -152,5 +244,16 @@ pub(crate) fn drop_stale_autostart() {
         if text.to_lowercase().contains("\\target\\debug\\") {
             let _ = crate::winreg::delete_value(RUN_SUBKEY, AUTOSTART_NAME);
         }
+    }
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::accent_gradient_color;
+
+    #[test]
+    fn encodes_swca_abgr_tint_with_minimal_alpha() {
+        assert_eq!(accent_gradient_color(true), 0x0126_2420);
+        assert_eq!(accent_gradient_color(false), 0x01F8_F6F3);
     }
 }

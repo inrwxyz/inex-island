@@ -60,10 +60,9 @@ jobs:
             ## Inex Island v__VERSION__
 
             ### What's Changed
-            - **Compact Album Art Glow & Borderless Frame (`01-base-and-notch.css`)**: Restored the soft `.c-media-disc.glow` `box-shadow` and removed the `1px` border around loaded album artwork.
-            - **Smart Mode Maximize & Restore (`native_events.rs`)**: Bypassed the `EVENT_OBJECT_LOCATIONCHANGE` throttle when `IsZoomed` changes and added a coalesced trailing one-shot settle check (`180ms`) for window animations.
-            - **Removed Low-Memory Switching (`main.ts`, `island_window.rs`, `main.rs`, `settings_win.rs`, `visualizer.rs`, `Cargo.toml`)**: Dropped `SetMemoryUsageTargetLevel(LOW)` toggling, `trim_working_set()`, and unused `webview2-com` / `windows_core_062` dependencies while continuing to destroy the Settings window on close.
-            - **Mic Auto-Unmute on Exit & Classic Menu Sync (`volume.rs`, `audio_events.rs`, `main.rs`, `settings_win.rs`, `native_events.rs`, `menu/index.ts`)**: Unmutes the default microphone on Quit, Restart, Exit, and shutdown when muted by Inex Island, and keeps Classic Menu's mic button synced with live state.
+            - **Frosted Glass Settings Theme (`settings.css`, `settings.html`, `settings.ts`)**: Replaced the legacy opaque Settings palette, gradients, content-pane border, and active sidebar/card shadows with frosted glass dark (`rgba(32,36,38,.56)`) and light (`rgba(243,246,248,.64)`) tokens plus a `[data-glass="solid"]` fallback.
+            - **Native Windows Acrylic Backdrop (`settings_win.rs`, `main.rs`, `Cargo.toml`)**: Implemented `set_settings_glass` via `SetWindowCompositionAttribute` (`ACCENT_ENABLE_ACRYLICBLURBEHIND`), `DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWCP_ROUND`, and `.shadow(true)`.
+            - **Regression Tests (`tests/settings-state.test.ts`, `settings_win.rs`)**: Added unit tests covering the Settings glass tokens, zero `!important` usage, and SWCA ABGR tint encoding.
 
             ### Installation
             Download `Inex Island___VERSION___x64-setup.exe` below and run the installer.

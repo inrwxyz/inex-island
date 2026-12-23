@@ -29,7 +29,13 @@ function applyTheme(theme?: string): void {
     mode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   win.setAttribute('data-t', mode);
-  invoke('set_settings_glass', { dark: mode === 'dark' }).catch(() => {});
+  invoke('set_settings_glass', { dark: mode === 'dark' })
+    .then((nativeGlass) => {
+      win.dataset.glass = nativeGlass ? 'native' : 'solid';
+    })
+    .catch(() => {
+      win.dataset.glass = 'solid';
+    });
 }
 
 function syncVisibility(): void {
