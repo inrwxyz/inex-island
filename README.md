@@ -13,11 +13,14 @@ Built with Tauri 2 and Rust.
 
 <br/>
 
-### Bezel Notch & Interface Overview
-<img src="assets/inex-island-bezel.png" alt="Inex Island Bezel Notch Showcase" width="100%" />
+### Showcase
+<img src="assets/inex-island-showcase.gif" alt="Inex Island v1.2.10 Animated Showcase" width="92%" />
 
-### Floating Island Mode
-<img src="assets/inex-island-floating.png" alt="Inex Island Floating Mode Showcase" width="100%" />
+<details>
+  <summary>Static overview collage</summary>
+  <br />
+  <img src="assets/inex-island-overview.png" alt="Inex Island v1.2.10 Overview Collage" width="92%" />
+</details>
 
 </div>
 
