@@ -2,6 +2,14 @@
 
 All notable changes to Inex Island are documented in this file.
 
+## [1.2.11] - 2026-12-26
+
+### Changed & Fixed
+- **Quick Notes Rebuild across Deck, Classic Menu, and Settings (`index.html`, `notes/index.ts`, `notes.css`, `notes/rich.ts`, `settings/notes.ts`, `settings.css`)**: Replaced flat card surfaces with a brushed metallic gradient and opening sheen sweep, switched colored dots to colored SVG note icons, removed title underlines outside edit mode, added a collapsible notes list on Control Deck (`sbl`/`sbr`), replaced the Keep Notes On sun glyph with an unlock/lock padlock, simplified Classic Menu header controls to `+` and list icon buttons, and replaced Settings detail action text labels with icon-only controls.
+- **Dedicated Screenshots View & Checklist-Only Editor (`rich.ts`, `notes/index.ts`, `settings/notes.ts`)**: Removed inline screenshot thumbnails from the editor across Deck, Classic Menu, and Settings in favor of a dedicated Screenshots overlay opened from a toolbar image icon button (with a blue attachment dot). Removed text color, highlight, inline icon, and wallpaper theme pickers while keeping checklists and safe `http/https` links (legacy formatting spans unwrap cleanly to plain text).
+- **Consistent Upright Pushpin Icons & Top-Bar Active Highlight (`notes/index.ts`, `settings/notes.ts`, `helpers.ts`, `notes.css`, `09-widgets-and-prayer.css`)**: Unified pin indicators across all Quick Notes views using a single upright rounded pushpin SVG (replacing the blocky pin path and `📌` emoji), and updated `#deck-notes-btn.on` and `#deck-prayer-btn.on` to match `#deck-tray-btn.on` solid active styling.
+- **Golden UI Harness (`scripts/golden-ui-harness.mjs`)**: Replaced obsolete `#sd-fmt-bar` theme checks with assertions verifying the legacy bar is removed, `#sd-shots` opens/closes the Screenshots view, and checklist toggle plus Backspace unwrap work cleanly.
+
 ## [1.2.10] - 2026-12-23
 
 ### Changed & Added

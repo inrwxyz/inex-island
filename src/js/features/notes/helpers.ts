@@ -131,7 +131,7 @@ export const NOTE_ICONS: readonly NoteIconDef[] = [
   { id: 'check',  label: 'Done',      path: '<polyline points="20 6 9 17 4 12"/>' },
   { id: 'warn',   label: 'Warning',   path: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>' },
   { id: 'idea',   label: 'Idea',      path: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/>' },
-  { id: 'pin',    label: 'Pinned',    path: '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/>' },
+  { id: 'pin',    label: 'Pinned',    path: '<path d="M9 3.5h6a1.2 1.2 0 0 1 0 2.4h-.4v3.4c1.6.9 2.7 2.4 2.9 4.1a.9.9 0 0 1-.9 1H7.4a.9.9 0 0 1-.9-1c.2-1.7 1.3-3.2 2.9-4.1V5.9H9a1.2 1.2 0 0 1 0-2.4z"/><path d="M12 14.4v6.6"/>' },
   { id: 'link',   label: 'Link',      path: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>' },
   { id: 'clock',  label: 'Reminder',  path: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>' },
   { id: 'cart',   label: 'Buy',       path: '<circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.2 10.5a2 2 0 0 0 2 1.5h7.8a2 2 0 0 0 2-1.6L21 8H6"/>' },

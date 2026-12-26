@@ -7,7 +7,6 @@ import {
   type NotesConfig,
   NOTE_COLORS,
   noteColorHex,
-  applyNoteThemeToCard,
   sortNotes,
   formatNoteTime,
   escHtmlText,
@@ -20,6 +19,7 @@ interface SettingsNotesState {
   current: NoteDetail | null;
   curId: string;
   detailOpen: boolean;
+  shotsOpen: boolean;
   editing: boolean;
   capturingKey: boolean;
   config: NotesConfig;
@@ -30,6 +30,7 @@ const st: SettingsNotesState = {
   current: null,
   curId: '',
   detailOpen: false,
+  shotsOpen: false,
   editing: false,
   capturingKey: false,
   config: {
@@ -43,12 +44,14 @@ const shotCache = new Map<string, string>();
 let sdRich: RichEditorController | null = null;
 let suppressSelfChangedUntil = 0;
 
-const I = (path: string, s = 13, w = 1.9): string =>
+const I = (path: string, s = 14, w = 1.8): string =>
   `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 
 const SVG = {
+  note: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
   snip: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>',
-  pin: '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/>',
+  pin: '<path d="M9 3.5h6a1.2 1.2 0 0 1 0 2.4h-.4v3.4c1.6.9 2.7 2.4 2.9 4.1a.9.9 0 0 1-.9 1H7.4a.9.9 0 0 1-.9-1c.2-1.7 1.3-3.2 2.9-4.1V5.9H9a1.2 1.2 0 0 1 0-2.4z"/><path d="M12 14.4v6.6"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
@@ -67,10 +70,6 @@ function invokeCmd<T = unknown>(cmd: string, args?: Record<string, unknown>): Pr
 
 function rootEl(): HTMLElement | null {
   return document.getElementById('p-notes');
-}
-
-function isSettingsLight(): boolean {
-  return document.getElementById('win')?.getAttribute('data-t') === 'light';
 }
 
 async function ensureShotUrl(id: string, shot: string): Promise<string> {
@@ -116,44 +115,47 @@ export async function renderNotesTab(): Promise<void> {
       <div class="qn-s-detail">
         <div class="qn-sd-top">
           <div class="qn-sd-left">
-            <button class="btn" id="sd-back" type="button">${I(SVG.back, 13, 2.2)} Back</button>
+            <button class="qn-sd-icbtn" id="sd-back" type="button" title="Back" aria-label="Back">${I(SVG.back, 14, 2.1)}</button>
             <div class="qn-sd-title-wrap">
-              <span class="qn-s-dot" id="sd-dot" title="Change tag colour" style="background:${noteColorHex(c.color)}"></span>
+              <span class="qn-s-note-ic" id="sd-dot" title="Change note colour" style="color:${noteColorHex(c.color)}">${I(SVG.note, 15, 1.8)}</span>
               <input id="sd-title" value="${escHtmlText(c.title)}" placeholder="Untitled" ${st.editing ? '' : 'readonly'} spellcheck="false" autocomplete="off" />
               <span class="qn-sd-time">${escHtmlText(formatNoteTime(c.updated_at_ms))}</span>
             </div>
           </div>
           <div class="qn-sd-actions">
-            <button class="btn" id="sd-snip" type="button" title="Attach Screenshot">${I(SVG.snip, 13, 1.9)} Snip</button>
-            <button class="btn ${c.pin ? 'pri' : ''}" id="sd-pin" type="button" title="Pin note">${I(SVG.pin, 13, 1.9)} ${c.pin ? 'Pinned' : 'Pin'}</button>
-            <button class="btn" id="sd-copy" type="button">${I(SVG.copy, 13, 1.9)} Copy</button>
-            <button class="btn pri" id="sd-edit-btn" type="button">${st.editing ? `${I(SVG.save, 13, 2)} Save` : `${I(SVG.pen, 13, 1.9)} Edit`}</button>
-            <button class="btn dg" id="sd-del" type="button" title="Delete">${I(SVG.trash, 13, 1.9)}</button>
+            ${st.editing ? `<button class="qn-sd-icbtn" id="sd-check" type="button" title="Checklist" aria-label="Checklist">${I(SVG.check, 14, 1.8)}</button>` : ''}
+            <button class="qn-sd-icbtn" id="sd-snip" type="button" title="Attach Screenshot" aria-label="Attach Screenshot">${I(SVG.snip, 14, 1.8)}</button>
+            <button class="qn-sd-icbtn ${c.shots.length ? 'has-shots' : ''} ${st.shotsOpen ? 'is-active' : ''}" id="sd-shots" type="button" title="Screenshots (${c.shots.length})" aria-label="Screenshots">${I(SVG.img, 14, 1.8)}</button>
+            <button class="qn-sd-icbtn ${c.pin ? 'is-pinned' : ''}" id="sd-pin" type="button" title="${c.pin ? 'Unpin note' : 'Pin note'}" aria-label="Pin note">${I(SVG.pin, 14, 1.8)}</button>
+            <button class="qn-sd-icbtn" id="sd-copy" type="button" title="Copy note" aria-label="Copy note">${I(SVG.copy, 14, 1.8)}</button>
+            <button class="qn-sd-icbtn ${st.editing ? 'is-save' : ''}" id="sd-edit-btn" type="button" title="${st.editing ? 'Save note' : 'Edit note'}" aria-label="${st.editing ? 'Save' : 'Edit'}">${st.editing ? I(SVG.save, 14, 1.9) : I(SVG.pen, 14, 1.8)}</button>
+            <button class="qn-sd-icbtn dg" id="sd-del" type="button" title="Delete note" aria-label="Delete note">${I(SVG.trash, 14, 1.8)}</button>
           </div>
         </div>
-        <div id="sd-fmt-bar" class="${st.editing ? '' : 'hidden'}"></div>
         <div class="qn-sd-body" id="sd-body">
-          <div class="qn-sd-text ${st.editing ? '' : 'is-ro'}" id="sd-text" contenteditable="${st.editing ? 'true' : 'false'}" data-ph="Write note… Ctrl+V attaches a screenshot automatically" spellcheck="false"></div>
-          <div class="qn-sd-shots-head"><span>Screenshots in this note · ${c.shots.length}</span><span style="font-weight:400">Stored with this note on disk · Ctrl+V to paste</span></div>
-          ${c.shots.length ? `<div class="qn-sd-shots-grid">${c.shots.map((s, i) => `
-            <div class="qn-sd-shot-card" data-si="${i}" data-shot="${escHtmlText(s)}">
-              <img id="sd-shot-img-${i}" alt="Screenshot ${i + 1}" />
-              <div class="qn-sd-shot-cap">
-                <span>Screenshot ${i + 1}</span>
-                ${st.editing ? `<button class="qn-sd-shot-rm" data-srm="${escHtmlText(s)}" type="button" title="Remove">×</button>` : ''}
-              </div>
-            </div>`).join('')}</div>` : '<div class="qn-s-empty-shots">No screenshots attached to this note yet. Click Snip or paste with Ctrl+V.</div>'}
+          <i class="qn-sheen" aria-hidden="true"></i>
+          <div class="qn-sd-text ${st.editing ? '' : 'is-ro'}" id="sd-text" contenteditable="${st.editing ? 'true' : 'false'}" data-ph="Write note… Ctrl+V attaches a screenshot" spellcheck="false"></div>
+          <div class="qn-sd-shots-view ${st.shotsOpen ? 'on' : ''}" id="sd-shots-v">
+            <div class="qn-sd-shots-head">
+              <span>Screenshots · ${c.shots.length}</span>
+              <button class="btn sm" id="sd-shots-back" type="button">Back to note</button>
+            </div>
+            ${c.shots.length ? `<div class="qn-sd-shots-grid">${c.shots.map((s, i) => `
+              <div class="qn-sd-shot-card" data-si="${i}" data-shot="${escHtmlText(s)}">
+                <img id="sd-shot-img-${i}" alt="Screenshot ${i + 1}" />
+                <div class="qn-sd-shot-cap">
+                  <span>Screenshot ${i + 1}</span>
+                  <button class="qn-sd-shot-rm" data-srm="${escHtmlText(s)}" type="button" title="Remove">×</button>
+                </div>
+              </div>`).join('')}</div>` : '<div class="qn-s-empty-shots">No screenshots attached to this note yet. Click the Snip icon or paste with Ctrl+V.</div>'}
+          </div>
         </div>
       </div>`;
 
     const edEl = document.getElementById('sd-text');
-    const barEl = document.getElementById('sd-fmt-bar');
-    const bodyEl = document.getElementById('sd-body');
-    if (edEl && barEl) {
+    if (edEl) {
       sdRich = attachRichController({
         editorEl: edEl,
-        barEl,
-        allowThemePicker: true,
         onLinkClick: (url) => {
           void invokeCmd('open_url', { url });
         },
@@ -162,12 +164,6 @@ export async function renderNotesTab(): Promise<void> {
           st.current.text = text;
           st.current.html = html;
           st.current.updated_at_ms = Date.now();
-        },
-        onThemeChange: (themeId) => {
-          if (!st.current) return;
-          st.current.theme = themeId;
-          applyNoteThemeToCard(bodyEl, themeId, isSettingsLight());
-          void saveCurrentDetail(false);
         },
         onImagePaste: (file) => {
           if (!st.current) return;
@@ -186,10 +182,8 @@ export async function renderNotesTab(): Promise<void> {
         }
       });
       sdRich.setContent(c.text, c.html);
-      sdRich.setTheme(c.theme || 'default');
       sdRich.setEditable(st.editing);
     }
-    applyNoteThemeToCard(bodyEl, c.theme, isSettingsLight());
 
     const ti = document.getElementById('sd-title') as HTMLInputElement | null;
     if (ti) {
@@ -237,8 +231,8 @@ export async function renderNotesTab(): Promise<void> {
     <div class="qn-s-list-wrap">
       ${items.map((x) => `
         <div class="rw qn-srow" data-note-open="${escHtmlText(x.id)}">
-          <span class="qn-s-dot" style="background:${noteColorHex(x.color)}"></span>
-          <div class="t">${escHtmlText(x.title || 'Untitled')}${x.pin ? ' 📌' : ''}<small>${escHtmlText(x.preview || 'Empty note')} · ${escHtmlText(formatNoteTime(x.updated_at_ms))}</small></div>
+          <span class="qn-s-note-ic" style="color:${noteColorHex(x.color)}">${I(SVG.note, 15, 1.8)}</span>
+          <div class="t"><span class="qn-s-title-line">${escHtmlText(x.title || 'Untitled')}${x.pin ? `<span class="qn-s-pin-ic" title="Pinned">${I(SVG.pin, 12, 1.8)}</span>` : ''}</span><small>${escHtmlText(x.preview || 'Empty note')} · ${escHtmlText(formatNoteTime(x.updated_at_ms))}</small></div>
           <div class="qn-s-badges">
             ${x.shot_count ? `<span class="qn-s-shot-pill">${I(SVG.img, 12, 1.9)} ${x.shot_count}</span>` : ''}
             <button class="btn sm dg" data-note-del="${escHtmlText(x.id)}" type="button" title="Delete">${I(SVG.trash, 12, 1.9)}</button>
@@ -269,6 +263,7 @@ export async function loadNotesTabData(preserveDetail = true): Promise<void> {
 
 export function closeNotesDetail(): void {
   st.detailOpen = false;
+  st.shotsOpen = false;
   st.editing = false;
   st.capturingKey = false;
   sdRich = null;
@@ -386,6 +381,20 @@ export function initNotesSettingsPage(): void {
       await saveCurrentDetail();
       return;
     }
+    if (t.closest('#sd-check') && st.current && st.editing) {
+      sdRich?.toggleChecklist();
+      return;
+    }
+    if (t.closest('#sd-shots') && st.current) {
+      st.shotsOpen = !st.shotsOpen;
+      await renderNotesTab();
+      return;
+    }
+    if (t.closest('#sd-shots-back')) {
+      st.shotsOpen = false;
+      await renderNotesTab();
+      return;
+    }
     if (t.closest('#sd-snip') && st.current) {
       if (st.editing) await saveCurrentDetail();
       await invokeCmd('notes_start_snip', { id: st.current.id });
@@ -462,6 +471,7 @@ export function initNotesSettingsPage(): void {
         st.current = d;
         st.curId = d.id;
         st.detailOpen = true;
+        st.shotsOpen = false;
         st.editing = false;
         await renderNotesTab();
       }

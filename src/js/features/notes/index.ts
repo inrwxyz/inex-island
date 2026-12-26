@@ -10,20 +10,26 @@ import {
   type NoteDetail,
   NOTE_COLORS,
   noteColorHex,
-  applyNoteThemeToCard,
   sortNotes,
   formatNoteTime,
   escHtmlText
 } from './helpers.js';
 import { attachRichController, safeHttpUrl, type RichEditorController } from './rich.js';
 
-const ICON = (path: string, size = 13, sw = 2): string =>
+const ICON = (path: string, size = 13, sw = 1.9): string =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 
 const SVG_PATHS = {
+  note: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  sbl: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M16 10l-2 2 2 2"/>',
+  sbr: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M14 10l2 2-2 2"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
   snip: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>',
-  pin: '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/>',
-  hold: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  pin: '<path d="M9 3.5h6a1.2 1.2 0 0 1 0 2.4h-.4v3.4c1.6.9 2.7 2.4 2.9 4.1a.9.9 0 0 1-.9 1H7.4a.9.9 0 0 1-.9-1c.2-1.7 1.3-3.2 2.9-4.1V5.9H9a1.2 1.2 0 0 1 0-2.4z"/><path d="M12 14.4v6.6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
@@ -152,15 +158,16 @@ async function ensureShotUrl(id: string, shotName: string): Promise<string> {
   return url || '';
 }
 
-function populateThumbStrip(
+function populateShotsGrid(
   container: HTMLElement | null,
-  note: NoteDetail,
+  note: NoteDetail | null,
   onOpenPreview: (url: string, idx: number, shotName: string) => void,
   onRemoveShot: (shotName: string) => void
 ): void {
   if (!container) return;
-  if (!note.shots || note.shots.length === 0) {
-    container.innerHTML = '';
+  if (!note || !note.shots || note.shots.length === 0) {
+    container.innerHTML = '<div class="qn-shots-empty">No screenshots attached yet.</div>';
+    container.onclick = null;
     return;
   }
   const activeId = note.id;
@@ -202,12 +209,12 @@ function renderLists(): void {
   if (dList) {
     dList.innerHTML = items.length ? items.map((x) => `
       <div class="qn-item${x.id === state.curId ? ' on' : ''}" data-id="${escHtmlText(x.id)}">
-        <span class="d" style="background:${noteColorHex(x.color)}"></span>
+        <span class="ni" style="color:${noteColorHex(x.color)}">${ICON(SVG_PATHS.note, 13, 1.8)}</span>
         <span class="t">${escHtmlText(x.title || 'Untitled')}</span>
         <span class="p">${escHtmlText(x.preview || 'Empty note')}</span>
         <span class="m"><span>${escHtmlText(formatNoteTime(x.updated_at_ms))}</span><i>${x.pin ? ICON(SVG_PATHS.pin, 9) : ''}${x.shot_count ? ICON(SVG_PATHS.img, 9) : ''}</i></span>
         <button class="qn-row-del" data-del-id="${escHtmlText(x.id)}" title="Delete note">${ICON(SVG_PATHS.trash, 11, 2)}</button>
-      </div>`).join('') : '<div class="qn-empty">No notes yet.<br/>Click <b>+ New</b> to start.</div>';
+      </div>`).join('') : '<div class="qn-empty">No notes yet.<br/>Click <b>+</b> to start.</div>';
   }
 
   const cCount = $('c-notes-count');
@@ -216,12 +223,12 @@ function renderLists(): void {
   if (cList) {
     cList.innerHTML = items.length ? items.map((x) => `
       <div class="qn-crow${x.id === state.curId ? ' on' : ''}" data-id="${escHtmlText(x.id)}">
-        <span class="d" style="background:${noteColorHex(x.color)}"></span>
+        <span class="ni" style="color:${noteColorHex(x.color)}">${ICON(SVG_PATHS.note, 13, 1.8)}</span>
         <span class="t">${escHtmlText(x.title || 'Untitled')}</span>
         <span class="p">${escHtmlText(x.preview || 'Empty note')}</span>
         <span class="m">${x.pin ? ICON(SVG_PATHS.pin, 10) : ''}${x.shot_count ? ICON(SVG_PATHS.img, 10) : ''}${escHtmlText(formatNoteTime(x.updated_at_ms))}</span>
         <button class="qn-row-del" data-del-id="${escHtmlText(x.id)}" title="Delete note">${ICON(SVG_PATHS.trash, 11, 2)}</button>
-      </div>`).join('') : '<div class="qn-empty">No notes yet. Click <b>+ New</b> to create one.</div>';
+      </div>`).join('') : '<div class="qn-empty">No notes yet. Click <b>+</b> to create one.</div>';
   }
 }
 
@@ -255,9 +262,11 @@ function syncModeUi(): void {
   $('view-notepad')?.classList.toggle('is-empty', !hasNote);
 
   const dHold = $('qn-d-hold');
+  const dCheck = $('qn-d-check');
   const dEdit = $('qn-d-edit');
   const dSave = $('qn-d-save');
   if (dHold) dHold.style.display = e ? '' : 'none';
+  if (dCheck) dCheck.style.display = e ? '' : 'none';
   if (!e && appState.notesPinnedOpen) {
     appState.notesPinnedOpen = false;
     syncHoldOpenUi();
@@ -265,8 +274,10 @@ function syncModeUi(): void {
   if (dEdit) dEdit.style.display = e ? 'none' : '';
   if (dSave) dSave.style.display = e ? '' : 'none';
 
+  const cCheck = $('c-check');
   const cEdit = $('c-edit-btn');
   const cSave = $('c-save-btn');
+  if (cCheck) cCheck.style.display = e ? '' : 'none';
   if (cEdit) cEdit.style.display = e ? 'none' : '';
   if (cSave) cSave.style.display = e ? '' : 'none';
 
@@ -276,8 +287,10 @@ function syncModeUi(): void {
 function syncHoldOpenUi(): void {
   const held = !!appState.notesPinnedOpen;
   const btn = $('qn-d-hold');
-  btn?.classList.toggle('on', held);
-  btn?.setAttribute('aria-pressed', held ? 'true' : 'false');
+  if (!btn) return;
+  btn.classList.toggle('on', held);
+  btn.setAttribute('aria-pressed', held ? 'true' : 'false');
+  btn.innerHTML = ICON(held ? SVG_PATHS.lock : SVG_PATHS.unlock, 14, 1.8);
 }
 
 function toggleHoldNotesOpen(): void {
@@ -309,14 +322,19 @@ async function removeShotFromCurrent(shotName: string): Promise<void> {
 function renderDeckEditor(): void {
   const c = state.current;
   const titleEl = $('qn-d-title') as HTMLInputElement | null;
-  const cardEl = $('qn-d-editor-card');
+  const shotsBtn = $('qn-d-shots');
+  const shotsTitle = $('qn-d-shots-t');
+  const dot = $('qn-d-dot');
+  if (dot) {
+    dot.innerHTML = ICON(SVG_PATHS.note, 14, 1.8);
+    dot.style.color = noteColorHex(c ? c.color : 0);
+  }
   if (!c) {
     if (titleEl) { titleEl.value = ''; titleEl.placeholder = 'No note selected'; }
     deckRich?.setContent('', '');
-    deckRich?.setTheme('default');
-    applyNoteThemeToCard(cardEl, 'default', false);
-    const thumbs = $('qn-d-thumbs');
-    if (thumbs) thumbs.innerHTML = '';
+    shotsBtn?.classList.remove('has-shots');
+    if (shotsTitle) shotsTitle.textContent = 'Screenshots · 0';
+    populateShotsGrid($('qn-d-shots-grid'), null, () => {}, () => {});
     $('qn-d-pin')?.classList.remove('on');
     return;
   }
@@ -328,15 +346,13 @@ function renderDeckEditor(): void {
   if (deckEd && document.activeElement !== deckEd) {
     deckRich?.setContent(c.text, c.html);
   }
-  deckRich?.setTheme(c.theme || 'default');
-  applyNoteThemeToCard(cardEl, c.theme, false);
-
-  const dot = $('qn-d-dot');
-  if (dot) dot.style.background = noteColorHex(c.color);
   $('qn-d-pin')?.classList.toggle('on', c.pin);
+  shotsBtn?.classList.toggle('has-shots', c.shots.length > 0);
+  if (shotsBtn) shotsBtn.title = c.shots.length ? `Screenshots (${c.shots.length})` : 'Screenshots';
+  if (shotsTitle) shotsTitle.textContent = `Screenshots · ${c.shots.length}`;
 
-  populateThumbStrip(
-    $('qn-d-thumbs'),
+  populateShotsGrid(
+    $('qn-d-shots-grid'),
     c,
     (url, idx, shotName) => {
       previewShotName = shotName;
@@ -355,18 +371,29 @@ function renderClassicEditor(): void {
   const editWrap = $('c-notes-edit');
   const listWrap = $('c-notes-list-v');
   const modeBtn = $('btn-c-mode');
-  const boxEl = $('c-note-box');
+  const shotsBtn = $('c-shots');
+  const shotsTitle = $('c-shots-t');
+  const dot = $('c-dot');
   if (editWrap) editWrap.style.display = state.classicList ? 'none' : 'flex';
   if (listWrap) listWrap.style.display = state.classicList ? 'flex' : 'none';
-  if (modeBtn) modeBtn.textContent = state.classicList ? 'Editor' : 'List';
+  if (modeBtn) {
+    modeBtn.classList.toggle('on', state.classicList);
+    modeBtn.setAttribute('aria-pressed', state.classicList ? 'true' : 'false');
+    modeBtn.setAttribute('aria-label', state.classicList ? 'Show note editor' : 'Show saved notes list');
+    modeBtn.title = state.classicList ? 'Show note editor' : 'Show saved notes list';
+  }
+  if (dot) {
+    dot.innerHTML = ICON(SVG_PATHS.note, 14, 1.8);
+    dot.style.color = noteColorHex(c ? c.color : 0);
+  }
 
   const titleEl = $('c-title') as HTMLInputElement | null;
   if (!c) {
     if (titleEl) { titleEl.value = ''; titleEl.placeholder = 'No note selected'; }
     classicRich?.setContent('', '');
-    applyNoteThemeToCard(boxEl, 'default', false);
-    const thumbs = $('c-thumbs');
-    if (thumbs) thumbs.innerHTML = '';
+    shotsBtn?.classList.remove('has-shots');
+    if (shotsTitle) shotsTitle.textContent = 'Screenshots · 0';
+    populateShotsGrid($('c-shots-grid'), null, () => {}, () => {});
     $('c-pin')?.classList.remove('on');
     updateClassicMetaText();
     return;
@@ -380,14 +407,13 @@ function renderClassicEditor(): void {
   if (cEd && document.activeElement !== cEd) {
     classicRich?.setContent(c.text, c.html);
   }
-  applyNoteThemeToCard(boxEl, c.theme, false);
-
-  const dot = $('c-dot');
-  if (dot) dot.style.background = noteColorHex(c.color);
   $('c-pin')?.classList.toggle('on', c.pin);
+  shotsBtn?.classList.toggle('has-shots', c.shots.length > 0);
+  if (shotsBtn) shotsBtn.title = c.shots.length ? `Screenshots (${c.shots.length})` : 'Screenshots';
+  if (shotsTitle) shotsTitle.textContent = `Screenshots · ${c.shots.length}`;
 
-  populateThumbStrip(
-    $('c-thumbs'),
+  populateShotsGrid(
+    $('c-shots-grid'),
     c,
     (url, idx, shotName) => {
       previewShotName = shotName;
@@ -743,6 +769,13 @@ export function clearNotesShotCache(): void {
   syncHoldOpenUi();
 }
 
+function replaySheen(el: HTMLElement | null): void {
+  if (!el) return;
+  el.classList.remove('play');
+  void el.offsetWidth;
+  el.classList.add('play');
+}
+
 export function closeDeckNotes(): void {
   const deck = $('view-control-deck');
   if (!state.deckOpen && !deck?.classList.contains('notes-open')) return;
@@ -750,6 +783,7 @@ export function closeDeckNotes(): void {
   state.deckOpen = false;
   deck?.classList.remove('notes-open');
   $('deck-notes-btn')?.classList.remove('on');
+  $('qn-d-shots-v')?.classList.remove('on');
   $('qn-d-pv')?.classList.remove('on');
   $('qn-d-cf')?.classList.remove('on');
   clearNotesShotCache();
@@ -767,6 +801,7 @@ export function openDeckNotes(): void {
   state.deckOpen = true;
   deck.classList.add('notes-open');
   $('deck-notes-btn')?.classList.add('on');
+  replaySheen($('mx-notes-body'));
   void refreshNotesList();
 }
 
@@ -779,8 +814,10 @@ export function toggleDeckNotes(): void {
 export function openClassicNotes(): void {
   if (!isNotesEnabled()) return;
   state.classicList = false;
+  $('c-shots-v')?.classList.remove('on');
   $('c-pv')?.classList.remove('on');
   $('c-cf')?.classList.remove('on');
+  replaySheen($('view-notepad'));
   void refreshNotesList();
 }
 
@@ -794,25 +831,32 @@ export function syncNotesVisibilityFromSettings(): void {
 }
 
 export function initNotes(): void {
-  const setIc = (id: string, p: string, sz = 14): void => {
+  const setIc = (id: string, p: string, sz = 14, sw = 1.8): void => {
     const el = $(id);
-    if (el) el.innerHTML = ICON(p, sz, 1.8);
+    if (el) el.innerHTML = ICON(p, sz, sw);
   };
-  setIc('qn-d-hold', SVG_PATHS.hold, 13);
+  setIc('qn-d-new', SVG_PATHS.plus, 12, 2.2);
+  setIc('qn-d-tog', SVG_PATHS.sbl, 14, 1.8);
+  setIc('qn-d-dot', SVG_PATHS.note, 14, 1.8);
+  setIc('qn-d-hold', SVG_PATHS.unlock, 14, 1.8);
+  setIc('qn-d-check', SVG_PATHS.check, 14, 1.8);
   setIc('qn-d-snip', SVG_PATHS.snip);
+  setIc('qn-d-shots', SVG_PATHS.img);
   setIc('qn-d-pin', SVG_PATHS.pin);
   setIc('qn-d-copy', SVG_PATHS.copy);
   setIc('qn-d-edit', SVG_PATHS.pen);
-  const dSave = $('qn-d-save');
-  if (dSave) dSave.innerHTML = ICON(SVG_PATHS.save, 13, 1.9);
+  setIc('qn-d-save', SVG_PATHS.save, 13, 1.9);
 
+  setIc('btn-c-new', SVG_PATHS.plus, 13, 2.2);
+  setIc('btn-c-mode', SVG_PATHS.list, 13, 2.2);
+  setIc('c-dot', SVG_PATHS.note, 13, 1.8);
   setIc('c-pin', SVG_PATHS.pin, 12);
+  setIc('c-check', SVG_PATHS.check, 13, 1.8);
   setIc('c-snip', SVG_PATHS.snip, 13);
+  setIc('c-shots', SVG_PATHS.img, 13);
   setIc('c-copy', SVG_PATHS.copy, 13);
-  const cEdit = $('c-edit-btn');
-  if (cEdit) cEdit.innerHTML = ICON(SVG_PATHS.pen, 13, 1.9);
-  const cSave = $('c-save-btn');
-  if (cSave) cSave.innerHTML = ICON(SVG_PATHS.save, 13, 1.9);
+  setIc('c-edit-btn', SVG_PATHS.pen, 13, 1.9);
+  setIc('c-save-btn', SVG_PATHS.save, 13, 1.9);
 
   const openNoteLink = (url: string): void => {
     void invokeTauri('open_url', { url }).catch(() => {});
@@ -822,7 +866,6 @@ export function initNotes(): void {
   if (dEd) {
     deckRich = attachRichController({
       editorEl: dEd,
-      allowThemePicker: false,
       onLinkClick: openNoteLink,
       onChange: (text, html) => {
         if (!state.current) return;
@@ -843,7 +886,6 @@ export function initNotes(): void {
   if (cEd) {
     classicRich = attachRichController({
       editorEl: cEd,
-      allowThemePicker: false,
       onLinkClick: openNoteLink,
       onChange: (text, html) => {
         if (!state.current) return;
@@ -878,11 +920,24 @@ export function initNotes(): void {
   bus.on('settings:updated', () => syncNotesVisibilityFromSettings());
 
   // Deck events
+  $('qn-d-tog')?.addEventListener('click', () => {
+    const col = $('mx-notes-body')?.classList.toggle('col') ?? false;
+    const tog = $('qn-d-tog');
+    if (tog) {
+      tog.innerHTML = ICON(col ? SVG_PATHS.sbr : SVG_PATHS.sbl, 14, 1.8);
+      tog.setAttribute('aria-expanded', col ? 'false' : 'true');
+      tog.setAttribute('aria-label', col ? 'Show notes list' : 'Hide notes list');
+      tog.title = col ? 'Show notes list' : 'Hide notes list';
+    }
+  });
   $('qn-d-hold')?.addEventListener('click', () => toggleHoldNotesOpen());
+  $('qn-d-check')?.addEventListener('click', () => deckRich?.toggleChecklist());
   $('qn-d-new')?.addEventListener('click', () => void createNewNote('deck'));
   $('qn-d-dot')?.addEventListener('click', () => void cycleColor());
   $('qn-d-pin')?.addEventListener('click', () => void togglePin());
   $('qn-d-snip')?.addEventListener('click', () => void triggerSnip());
+  $('qn-d-shots')?.addEventListener('click', () => $('qn-d-shots-v')?.classList.add('on'));
+  $('qn-d-shots-back')?.addEventListener('click', () => $('qn-d-shots-v')?.classList.remove('on'));
   $('qn-d-copy')?.addEventListener('click', () => void copyNoteText('deck'));
   $('qn-d-edit')?.addEventListener('click', () => {
     state.edit = true;
@@ -933,6 +988,12 @@ export function initNotes(): void {
   $('btn-c-mode')?.addEventListener('click', () => {
     state.classicList = !state.classicList;
     renderClassicEditor();
+    const targetPane = $(state.classicList ? 'c-notes-list-v' : 'c-notes-edit');
+    if (targetPane) {
+      targetPane.classList.remove('qn-pane-in');
+      void targetPane.offsetWidth;
+      targetPane.classList.add('qn-pane-in');
+    }
   });
   $('btn-c-list-back')?.addEventListener('click', () => {
     state.classicList = false;
@@ -940,7 +1001,10 @@ export function initNotes(): void {
   });
   $('c-dot')?.addEventListener('click', () => void cycleColor());
   $('c-pin')?.addEventListener('click', () => void togglePin());
+  $('c-check')?.addEventListener('click', () => classicRich?.toggleChecklist());
   $('c-snip')?.addEventListener('click', () => void triggerSnip());
+  $('c-shots')?.addEventListener('click', () => $('c-shots-v')?.classList.add('on'));
+  $('c-shots-back')?.addEventListener('click', () => $('c-shots-v')?.classList.remove('on'));
   $('c-copy')?.addEventListener('click', () => void copyNoteText('classic'));
   $('c-edit-btn')?.addEventListener('click', () => {
     state.edit = true;
@@ -1015,8 +1079,16 @@ export function initNotes(): void {
       $('qn-d-pv')?.classList.remove('on');
       return;
     }
+    if ($('qn-d-shots-v')?.classList.contains('on')) {
+      $('qn-d-shots-v')?.classList.remove('on');
+      return;
+    }
     if ($('c-pv')?.classList.contains('on')) {
       $('c-pv')?.classList.remove('on');
+      return;
+    }
+    if ($('c-shots-v')?.classList.contains('on')) {
+      $('c-shots-v')?.classList.remove('on');
       return;
     }
     if (appState.notesPinnedOpen) {

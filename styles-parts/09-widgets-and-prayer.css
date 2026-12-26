@@ -355,7 +355,14 @@
 
 /* ==================== PRAYER & SOLAR DECK (optional, Settings > Notch > Prayer Times) ==================== */
 /* Same surface rules as the Widgets deck: true black cards, 1px hairline, no glow, no gradients. */
-#deck-prayer-btn.on { background: color-mix(in srgb, var(--menu-fg) 22%, transparent); color: var(--menu-fg); }
+#deck-prayer-btn.on,
+#deck-prayer-btn.on:hover,
+#view-control-deck #deck-prayer-btn.on,
+#view-control-deck #deck-prayer-btn.on:hover {
+  background: var(--deck-accent);
+  color: var(--deck-accent-fg);
+  box-shadow: 0 0 8px rgba(var(--on), 0.45);
+}
 
 #mx-prayer-body { display: none; }
 #view-control-deck.prayer-open > .mx-body { display: none; }

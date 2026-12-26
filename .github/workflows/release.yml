@@ -60,9 +60,9 @@ jobs:
             ## Inex Island v__VERSION__
 
             ### What's Changed
-            - **Frosted Glass Settings Theme (`settings.css`, `settings.html`, `settings.ts`)**: Replaced the legacy opaque Settings palette, gradients, content-pane border, and active sidebar/card shadows with frosted glass dark (`rgba(32,36,38,.56)`) and light (`rgba(243,246,248,.64)`) tokens plus a `[data-glass="solid"]` fallback.
-            - **Native Windows Acrylic Backdrop (`settings_win.rs`, `main.rs`, `Cargo.toml`)**: Implemented `set_settings_glass` via `SetWindowCompositionAttribute` (`ACCENT_ENABLE_ACRYLICBLURBEHIND`), `DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWCP_ROUND`, and `.shadow(true)`.
-            - **Regression Tests (`tests/settings-state.test.ts`, `settings_win.rs`)**: Added unit tests covering the Settings glass tokens, zero `!important` usage, and SWCA ABGR tint encoding.
+            - **Quick Notes Rebuild (`index.html`, `notes/`, `settings/notes.ts`, `settings.css`)**: Updated Control Deck (`500×210`), Classic Menu (`316×240`), and Settings detail views with brushed metallic editor cards, opening sheen, colored SVG note icons, collapsible Control Deck notes list, padlock Keep Notes On toggle, and icon-only action bars.
+            - **Dedicated Screenshots View & Simplified Editor (`rich.ts`, `notes/index.ts`, `settings/notes.ts`)**: Moved attached screenshots out of the editor body into a dedicated Screenshots overlay behind a toolbar image icon button, and removed text color, highlight, inline icon, and wallpaper theme pickers while keeping checklists and safe links.
+            - **Upright Pushpin Icons & Top-Bar Active Highlight (`notes.css`, `09-widgets-and-prayer.css`, `helpers.ts`)**: Unified Quick Notes pin icons with an upright rounded pushpin SVG and matched `#deck-notes-btn.on` and `#deck-prayer-btn.on` to the solid `#deck-tray-btn.on` active style.
 
             ### Installation
             Download `Inex Island___VERSION___x64-setup.exe` below and run the installer.

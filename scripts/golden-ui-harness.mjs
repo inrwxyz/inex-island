@@ -458,24 +458,28 @@ async function run() {
       await page.screenshot({ path: p9 });
       saved.push('09_settings_note_detail.png');
 
-      // Regression guard: choosing a wallpaper theme must NOT auto-hide the theme strip
-      await page.click('#sd-edit-btn');
-      await page.waitForTimeout(120);
-      await page.click('#sd-fmt-bar [data-fmt="themes"]');
-      await page.waitForTimeout(120);
-      await page.click('#sd-fmt-bar [data-th="art-aurora"]');
-      await page.waitForTimeout(150);
-      const themeStripStillOpen = await page.evaluate(
-        () => !(document.querySelector('#sd-fmt-bar .qn-inline-strip')?.classList.contains('hidden') ?? true),
-      );
-      if (!themeStripStillOpen) {
-        errors.push('interaction: choosing a Quick Notes theme auto-hid the themes strip');
+      // Regression guard: legacy formatting bar removed; dedicated Screenshots overlay opens & closes cleanly
+      const hasLegacyBar = await page.locator('#sd-fmt-bar').count();
+      if (hasLegacyBar !== 0) {
+        errors.push('interaction: legacy #sd-fmt-bar should be removed');
       }
+      await page.click('#sd-shots');
+      await page.waitForTimeout(100);
+      const shotsOpen = await page.evaluate(
+        () => document.getElementById('sd-shots-v')?.classList.contains('on') ?? false,
+      );
+      if (!shotsOpen) {
+        errors.push('interaction: clicking #sd-shots did not open dedicated Screenshots view');
+      }
+      await page.click('#sd-shots-back');
+      await page.waitForTimeout(80);
 
       // Regression guard: checklist Backspace at start of text must cleanly unwrap .chk-row
+      await page.click('#sd-edit-btn');
+      await page.waitForTimeout(120);
       await page.click('#sd-text');
       await page.waitForTimeout(60);
-      await page.click('#sd-fmt-bar [data-fmt="check"]');
+      await page.click('#sd-check');
       await page.waitForTimeout(80);
       const hasChk = await page.locator('#sd-text .chk-row').count();
       if (hasChk < 1) {

@@ -388,25 +388,32 @@
       </div>
     </div>
 
-      <!-- QUICK NOTES DECK (500x210 two-pane editor + per-note screenshots) -->
+      <!-- QUICK NOTES DECK (500x210 two-pane editor + dedicated screenshots view) -->
       <div id="mx-notes-body">
-        <div class="nc">
-          <div class="wg-head"><b>Notes <span id="qn-d-count" style="font-weight:500;color:var(--menu-fg-dim)">· 0</span></b><button class="qn-pill" id="qn-d-new">+ New</button></div>
+        <div class="nc qn-lst-card">
+          <div class="wg-head"><b>Notes <span id="qn-d-count" style="font-weight:500;color:var(--menu-fg-dim)">· 0</span></b><button class="qn-pill ic" id="qn-d-new" title="New note" aria-label="New note"></button></div>
           <div class="qn-list" id="qn-d-list"></div>
         </div>
         <div class="nc" id="qn-d-editor-card">
+          <i class="qn-sheen" aria-hidden="true"></i>
           <div class="qn-bar">
-            <div class="qn-title-wrap"><span class="qn-cdot" id="qn-d-dot" title="Tag colour"></span><input id="qn-d-title" placeholder="Untitled" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" /></div>
-            <button class="qn-ib hold" id="qn-d-hold" title="Keep Quick Notes open while dropping" style="display:none"></button>
-            <button class="qn-ib" id="qn-d-snip" title="Screenshot / Snip (or Ctrl+V)"></button>
-            <button class="qn-ib" id="qn-d-pin" title="Pin note"></button>
-            <button class="qn-ib" id="qn-d-copy" title="Copy note"></button>
-            <button class="qn-ib" id="qn-d-edit" title="Edit"></button>
-            <button class="qn-svb ic" id="qn-d-save" title="Save" style="display:none"></button>
+            <button class="qn-ib" id="qn-d-tog" title="Hide notes list" aria-label="Hide notes list" aria-expanded="true"></button>
+            <div class="qn-title-wrap"><span class="qn-note-ic" id="qn-d-dot" title="Change note colour"></span><input id="qn-d-title" placeholder="Untitled" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" /></div>
+            <button class="qn-ib hold" id="qn-d-hold" title="Keep Quick Notes open" aria-label="Keep Quick Notes open" aria-pressed="false" style="display:none"></button>
+            <button class="qn-ib" id="qn-d-check" title="Checklist" aria-label="Toggle checklist" style="display:none"></button>
+            <button class="qn-ib" id="qn-d-snip" title="Screenshot / Snip (or Ctrl+V)" aria-label="Screenshot"></button>
+            <button class="qn-ib" id="qn-d-shots" title="Screenshots" aria-label="Screenshots"></button>
+            <button class="qn-ib" id="qn-d-pin" title="Pin note" aria-label="Pin note"></button>
+            <button class="qn-ib" id="qn-d-copy" title="Copy note" aria-label="Copy note"></button>
+            <button class="qn-ib" id="qn-d-edit" title="Edit" aria-label="Edit note"></button>
+            <button class="qn-svb ic" id="qn-d-save" title="Save" aria-label="Save note" style="display:none"></button>
           </div>
           <div class="qn-scroll-body" id="qn-d-scroll">
             <div class="qn-text qn-rich-ed is-ro" id="qn-d-text" contenteditable="false" data-ph="Type, or Ctrl+V / drop a screenshot…" spellcheck="false"></div>
-            <div class="qn-thumbs" id="qn-d-thumbs"></div>
+          </div>
+          <div class="qn-shots-view" id="qn-d-shots-v">
+            <div class="wg-head"><b id="qn-d-shots-t">Screenshots · 0</b><button class="qn-pill" id="qn-d-shots-back">Back</button></div>
+            <div class="qn-shots-grid" id="qn-d-shots-grid"></div>
           </div>
           <div class="qn-toast" id="qn-d-toast"></div>
           <div class="qn-cf" id="qn-d-cf"><div class="qn-cfb"><b>Delete this note?</b><span>Its screenshots are deleted too. This cannot be undone.</span><div><button class="qn-cbtn" data-c="no">Cancel</button><button class="qn-cbtn red" data-c="yes">Delete</button></div></div></div>
@@ -873,29 +880,31 @@
         <button class="back-btn sub-back-btn" title="Back to menu"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><polyline points="15 18 9 12 15 6"/></svg></button>
         <span class="top-clock" style="font-weight:700;">Quick Notes</span>
         <div class="ctop-r">
-          <button id="btn-c-new" class="top-tool-btn newp" title="Create new note">+ New</button>
-          <button id="btn-c-mode" class="top-tool-btn" title="Toggle saved notes list">List</button>
+          <button id="btn-c-new" class="top-tool-btn ic newp" title="Create new note" aria-label="New note"></button>
+          <button id="btn-c-mode" class="top-tool-btn ic" title="Show saved notes list" aria-label="Show saved notes list" aria-pressed="false"></button>
         </div>
       </div>
       <div class="notepad-body" id="c-notes-edit">
         <div class="cnote-box" id="c-note-box">
+          <i class="qn-sheen" aria-hidden="true"></i>
           <div class="cnote-head">
-            <span class="qn-cdot" id="c-dot" title="Tag colour"></span>
+            <span class="qn-note-ic" id="c-dot" title="Change note colour"></span>
             <input id="c-title" placeholder="Untitled" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" />
-            <button class="qn-ib" id="c-pin" title="Pin note"></button>
+            <button class="qn-ib" id="c-pin" title="Pin note" aria-label="Pin note"></button>
           </div>
           <div class="cnote-scroll" id="c-scroll">
             <div class="cnote-text qn-rich-ed is-ro" id="c-text" contenteditable="false" data-ph="Type quick notes… Ctrl+V pastes a screenshot" spellcheck="false"></div>
-            <div class="cthumbs" id="c-thumbs"></div>
           </div>
         </div>
         <div class="cfoot">
           <span id="c-meta">0 chars</span>
           <div class="r">
-            <button class="qn-cbtn ic" id="c-snip" title="Screenshot / Snip"></button>
-            <button class="qn-cbtn ic" id="c-copy" title="Copy"></button>
-            <button class="qn-cbtn ic" id="c-edit-btn" title="Edit"></button>
-            <button class="qn-svb ic" id="c-save-btn" title="Save" style="display:none"></button>
+            <button class="qn-cbtn ic" id="c-check" title="Checklist" aria-label="Toggle checklist" style="display:none"></button>
+            <button class="qn-cbtn ic" id="c-snip" title="Screenshot / Snip" aria-label="Screenshot"></button>
+            <button class="qn-cbtn ic" id="c-shots" title="Screenshots" aria-label="Screenshots"></button>
+            <button class="qn-cbtn ic" id="c-copy" title="Copy" aria-label="Copy"></button>
+            <button class="qn-cbtn ic" id="c-edit-btn" title="Edit" aria-label="Edit"></button>
+            <button class="qn-svb ic" id="c-save-btn" title="Save" aria-label="Save" style="display:none"></button>
           </div>
         </div>
       </div>
@@ -905,6 +914,10 @@
           <span id="c-notes-count">0 saved notes</span>
           <div class="r"><button class="qn-cbtn" id="btn-c-list-back">Open Selected</button></div>
         </div>
+      </div>
+      <div class="qn-shots-view" id="c-shots-v">
+        <div class="wg-head"><b id="c-shots-t">Screenshots · 0</b><button class="top-tool-btn" id="c-shots-back">Back</button></div>
+        <div class="qn-shots-grid" id="c-shots-grid"></div>
       </div>
       <div class="qn-cf" id="c-cf"><div class="qn-cfb"><b>Delete this note?</b><span>Its screenshots are deleted too. This cannot be undone.</span><div><button class="qn-cbtn" data-c="no">Cancel</button><button class="qn-cbtn red" data-c="yes">Delete</button></div></div></div>
       <div class="qn-cprev" id="c-pv"><div class="qn-cprev-h"><span id="c-pv-t">Screenshot</span><div class="ctop-r"><button class="top-tool-btn del" id="c-pv-del">Clear</button><button class="top-tool-btn" id="c-pv-x">Close</button></div></div><div class="img" id="c-pv-img"></div></div>
